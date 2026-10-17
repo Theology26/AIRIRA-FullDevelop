@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#FBFAF6">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AIRIRA — AI Used Car Price Prediction</title>
+  <meta name="description" content="AIRIRA — Prediksi harga mobil bekas dengan AI. Kenali nilai pasar kendaraanmu dan tentukan strategi jual yang lebih tepat.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Loader -->
+  <div id="loader">
+    <div class="brand">
+      <span style="animation-delay:.05s">A</span>
+      <span style="animation-delay:.13s">I</span>
+      <span style="animation-delay:.21s">R</span>
+      <span style="animation-delay:.29s">I</span>
+      <span style="animation-delay:.37s">R</span>
+      <span style="animation-delay:.45s">A</span>
+    </div>
+    <div class="bar"><i></i></div>
+    <div class="tag">Your Car. Its Value. Powered by AI.</div>
+  </div>
+
+  <!-- Navbar -->
+  <nav id="nav">
+    <div class="wrap">
+      <a href="#home" class="logo" data-nav="home"><b></b>AIRIRA</a>
+      <div class="nav-links">
+        <a href="#home" data-nav="home" class="active">Beranda</a>
+        <a href="#predict" data-nav="predict">Prediksi Harga</a>
+        <a href="#how" data-nav="how">Cara Kerja</a>
+        <a href="#result" data-nav="result" style="display:none" id="navResult">Hasil</a>
+        <a href="#predict" class="btn btn-solid nav-cta">Mulai Prediksi</a>
+      </div>
+      <button id="burger" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M3 7h18M3 12h18M3 17h18" />
+        </svg>
+      </button>
+    </div>
+  </nav>
+
+  <div id="mobileMenu">
+    <a href="#home" data-nav="home">Beranda</a>
+    <a href="#predict" data-nav="predict">Prediksi Harga</a>
+    <a href="#how" data-nav="how">Cara Kerja</a>
+    <a href="#result" data-nav="result" id="mnavResult" style="display:none">Hasil Prediksi</a>
+  </div>
+
+  <!-- ================= HOME ================= -->
+  <div class="page active" id="page-home">
+    <header class="hero">
+      <div class="wrap">
+        <h1 class="h-xl rv">
+          <span class="ln">Know Your Car&rsquo;s</span>
+          <span class="ln"><span class="pill"><img src="https://awsimages.detik.net.id/community/media/visual/2018/08/02/c070db1b-e8c4-49f3-bd5d-2f200abb71e4.jpeg?w=1200" alt="Honda Brio"></span>True Value.</span>
+        </h1>
+        <p class="tagline rv">Prediksi harga mobil bekas dengan AI. Kenali nilai pasar kendaraanmu dan tentukan strategi harga yang lebih tepat. <em>AIRIRA</em> membantumu memperkirakan harga pasar, rentang harga jual yang wajar, serta potensi untung atau rugi.</p>
+        <div class="hero-cta rv">
+          <a href="#predict" class="btn btn-solid">Mulai Prediksi
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+          <a href="#how" class="btn btn-ghost">Cara Kerja</a>
+        </div>
+        <div class="hero-stats rv">
+          <div class="stat"><div class="num" data-count="3">0</div><div class="lbl">Model AI</div></div>
+          <div class="stat"><div class="num" data-count="15">0</div><div class="lbl">Parameter Analisis</div></div>
+          <div class="stat"><div class="num" data-count="100" data-suffix="%">0</div><div class="lbl">Transparan &amp; Jujur</div></div>
+        </div>
+      </div>
+    </header>
+
+    <section>
+      <div class="wrap">
+        <div class="sec-head rv">
+          <div>
+            <div class="eyebrow">Kenapa AIRIRA</div>
+            <h2 class="h-lg">Satu platform,<br>semua keputusan jual.</h2>
+          </div>
+          <p class="lead">Dari input kendaraan hingga strategi harga — dirancang sederhana untuk masyarakat umum, presisi seperti produk teknologi modern.</p>
+        </div>
+        <div class="feat-grid rv">
+          <div class="feat">
+            <div class="ico">
+              <svg viewBox="0 0 24 24"><path d="M3 17h18M5 17l2-7h10l2 7M7 10V7h10v3" /></svg>
+            </div>
+            <h3>Input Kendaraan Lengkap</h3>
+            <p>Merek, model, tahun, kilometer, transmisi, bahan bakar, kapasitas mesin, warna, drivetrain, tipe bodi, hingga lokasi penjualan — tersusun rapi dalam satu formulir.</p>
+          </div>
+          <div class="feat">
+            <div class="ico">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z" />
+                <path d="M9 12l2 2 4-4" />
+              </svg>
+            </div>
+            <h3>Deteksi Kondisi Kendaraan</h3>
+            <p>Catat riwayat kecelakaan, banjir, goresan bodi, serta kondisi bodi dan mesin agar estimasi mencerminkan kondisi nyata mobilmu.</p>
+          </div>
+          <div class="feat">
+            <div class="ico">
+              <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></svg>
+            </div>
+            <h3>Tiga Model AI</h3>
+            <p>XGBoost Regressor, Random Forest Regressor, dan Catboost dibandingkan untuk melihat konsensus harga terbaik.</p>
+          </div>
+          <div class="feat">
+            <div class="ico">
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 3" />
+              </svg>
+            </div>
+            <h3>Estimasi Cepat, Wajar, Maksimal</h3>
+            <p>Tiga skenario harga jual: lepas cepat, harga wajar pasar, dan harga maksimal — lengkap dengan rentang negosiasi.</p>
+          </div>
+          <div class="feat">
+            <div class="ico">
+              <svg viewBox="0 0 24 24"><path d="M3 21h18M6 21V9l6-5 6 5v12M10 21v-5h4v5" /></svg>
+            </div>
+            <h3>Untung atau Rugi?</h3>
+            <p>Bandingkan estimasi harga jual dengan harga belimu dan langsung lihat potensi keuntungan atau kerugian dalam Rupiah.</p>
+          </div>
+          <div class="feat">
+            <div class="ico">
+              <svg viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="14" rx="2" />
+                <path d="M7 14v-3M12 14V8M17 14v-5" />
+              </svg>
+            </div>
+            <h3>Dashboard Premium</h3>
+            <p>Hasil prediksi tampil dalam dashboard minimalis: grafik perbandingan model, ringkasan kondisi, dan rekomendasi harga.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="showcase light">
+      <div class="wrap">
+        <div class="sec-head rv">
+          <div>
+            <div class="eyebrow">Untuk Mobil Harianmu</div>
+            <h2 class="h-lg">Dibangun untuk mobil<br>pemakaian sehari-hari.</h2>
+          </div>
+          <p class="lead">AIRIRA dirancang untuk kendaraan keluarga Indonesia — bukan supercar. Fokus pada nilai pasar yang realistis.</p>
+        </div>
+        <div class="showcase-grid rv">
+          <div class="show-card">
+            <img src="https://media.alj.com/app/uploads/2016/11/Latest-Toyota-Avanza-compact-MPV-launched-in-Saudi-Arabia.png" alt="Toyota Avanza">
+            <div class="body">
+              <span class="demo-tag">Kategori</span>
+              <div class="t2">Toyota Avanza</div>
+              <div class="t3">MPV keluarga — paling laris di pasar bekas</div>
+            </div>
+          </div>
+          <div class="show-card">
+            <img src="https://imgcdn.oto.com/large/gallery/color/7/2437/daihatsu-xenia-color-286230.jpg" alt="Daihatsu Xenia">
+            <div class="body">
+              <span class="demo-tag">Kategori</span>
+              <div class="t2">Daihatsu Xenia</div>
+              <div class="t3">MPV ringkas — irit dan mudah dirawat</div>
+            </div>
+          </div>
+          <div class="show-card">
+            <img src="https://www.toyotategal.com/wp-content/uploads/2022/01/Harga-Toyota-New-Agya-Tegal.png" alt="Toyota Agya">
+            <div class="body">
+              <span class="demo-tag">Kategori</span>
+              <div class="t2">Toyota Agya</div>
+              <div class="t3">City car — favorit pertama di kota besar</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="sec-head rv">
+          <div>
+            <div class="eyebrow">Cara Kerja</div>
+            <h2 class="h-lg">Empat langkah menuju<br>harga jual terbaik.</h2>
+          </div>
+          <a href="#how" class="btn btn-ghost">Pelajari Lebih Lanjut</a>
+        </div>
+        <div class="steps rv">
+          <div class="step">
+            <h3>Isi Informasi Mobil</h3>
+            <p>Lengkapi data kendaraan dan harga beli melalui formulir yang sederhana dan terstruktur.</p>
+          </div>
+          <div class="step">
+            <h3>Data Disiapkan</h3>
+            <p>Sistem menyusun profil kendaraan — spesifikasi, kondisi, dan riwayat — siap dianalisis.</p>
+          </div>
+          <div class="step">
+            <h3>AI Memprediksi Harga</h3>
+            <p>Model XGBoost, Random Forest, dan Catboost memperkirakan nilai pasar kendaraan.</p>
+          </div>
+          <div class="step">
+            <h3>Lihat Strategi Jual</h3>
+            <p>Tinjau estimasi harga, pilih skenario jual, dan ketahui potensi untung atau rugimu.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-final">
+      <div class="wrap rv">
+        <div class="eyebrow" style="justify-content:center">Siap Menjual?</div>
+        <h2 class="h-lg">Jual dengan yakin.<br>Harga yang kamu pahami.</h2>
+        <p class="lead" style="margin:18px auto 36px;text-align:center">Mulai prediksi dan kenali nilai sebenarnya dari mobil bekasmu.</p>
+        <a href="#predict" class="btn btn-solid">Mulai Prediksi</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= PREDICT ================= -->
+  <div class="page" id="page-predict">
+    <section style="padding-top:20px">
+      <div class="wrap">
+        <form class="form-card" id="predictForm" novalidate>
+          <aside class="form-side">
+            <div class="eyebrow">Prediksi Harga</div>
+            <h1 class="h-lg">Ceritakan tentang<br>mobilmu.</h1>
+            <p class="lead" style="margin-top:18px">Lengkapi informasi di bawah ini. Semakin akurat datamu, semakin berguna estimasinya.</p>
+            <ol class="form-steps">
+              <li>Informasi kendaraan</li>
+              <li>Informasi harga</li>
+              <li>Kondisi kendaraan</li>
+              <li>Harga Belum Di konversi ke Rupiah</li>
+            </ol>
+          </aside>
+          <div class="form-main">
+            <fieldset>
+              <legend>01 — Informasi Kendaraan</legend>
+              <div class="fgrid">
+                <div class="field">
+                  <label>Merek <b>*</b></label>
+                  <select id="f_merk" required>
+                    <option value="">Pilih merek</option>
+                    <option>Toyota</option>
+                    <option>Honda</option>
+                    <option>Daihatsu</option>
+                    <option>Suzuki</option>
+                    <option>Mitsubishi</option>
+                    <option>Nissan</option>
+                    <option>Wuling</option>
+                    <option>Lainnya</option>
+                  </select>
+                  <span class="emsg">Pilih merek kendaraan.</span>
+                </div>
+                <div class="field">
+                  <label>Model <b>*</b></label>
+                  <select id="f_model" required disabled>
+                    <option value="">Pilih merek dulu</option>
+                  </select>
+                  <span class="emsg">Pilih model kendaraan.</span>
+                </div>
+                <div class="field">
+                  <label>Tahun Produksi <b>*</b></label>
+                  <input type="number" id="f_tahun" placeholder="cth: 2019" min="1990" max="2026" required>
+                  <span class="emsg">Tahun produksi wajib diisi (1990–2026).</span>
+                </div>
+                <div class="field">
+                  <label>Kilometer Pemakaian <b>*</b></label>
+                  <input type="number" id="f_km" placeholder="cth: 45000" min="0" required>
+                  <span class="emsg">Isi kilometer pemakaian.</span>
+                </div>
+                <div class="field">
+                  <label>Jenis Transmisi <b>*</b></label>
+                  <div class="opts">
+                    <label class="opt"><input type="radio" name="transmisi" value="Manual"><span>Manual</span></label>
+                    <label class="opt"><input type="radio" name="transmisi" value="Otomatis"><span>Otomatis</span></label>
+                  </div>
+                  <span class="emsg">Pilih jenis transmisi.</span>
+                </div>
+                <div class="field">
+                  <label>Jenis Bahan Bakar <b>*</b></label>
+                  <div class="opts">
+                    <label class="opt"><input type="radio" name="bbm" value="Bensin"><span>Bensin</span></label>
+                    <label class="opt"><input type="radio" name="bbm" value="Diesel"><span>Diesel</span></label>
+                    <label class="opt"><input type="radio" name="bbm" value="Hibrida"><span>Hibrida (Hybrid)</span></label>
+                    <label class="opt"><input type="radio" name="bbm" value="Listrik"><span>Listrik (EV)</span></label>
+                  </div>
+                  <span class="emsg">Pilih jenis bahan bakar.</span>
+                </div>
+                <div class="field">
+                  <label>Kapasitas Mesin (cc) <b>*</b></label>
+                  <select id="f_mesin" required>
+                    <option value="">Pilih kapasitas</option>
+                    <option value="1000">&le; 1.000 cc</option>
+                    <option value="1200">1.001 &ndash; 1.300 cc</option>
+                    <option value="1500">1.301 &ndash; 1.500 cc</option>
+                    <option value="1800">1.501 &ndash; 1.800 cc</option>
+                    <option value="2000">1.801 &ndash; 2.000 cc</option>
+                    <option value="2500">2.001 &ndash; 2.500 cc</option>
+                    <option value="3000">&gt; 2.500 cc</option>
+                  </select>
+                  <span class="emsg">Pilih kapasitas mesin.</span>
+                </div>
+
+                <!-- Tambahan: Warna Dasar Kendaraan -->
+                <div class="field">
+                  <label>Warna Dasar Kendaraan <b>*</b></label>
+                  <select id="f_warna" required>
+                    <option value="">Pilih warna</option>
+                    <option>Hitam</option>
+                    <option>Putih</option>
+                    <option>Perak (Silver)</option>
+                    <option>Abu-abu (Grey)</option>
+                    <option>Merah</option>
+                    <option>Biru</option>
+                    <option>Cokelat</option>
+                    <option>Lainnya</option>
+                  </select>
+                  <span class="emsg">Pilih warna dasar kendaraan.</span>
+                </div>
+
+                <!-- Tambahan: Drivetrain -->
+                <div class="field">
+                  <label>Drivetrain (Sistem Penggerak) <b>*</b></label>
+                  <select id="f_drivetrain" required>
+                    <option value="">Pilih drivetrain</option>
+                    <option value="FWD">FWD (Penggerak Roda Depan)</option>
+                    <option value="RWD">RWD (Penggerak Roda Belakang)</option>
+                    <option value="AWD">AWD (All Wheel Drive)</option>
+                    <option value="4WD">4WD (Four Wheel Drive)</option>
+                  </select>
+                  <span class="emsg">Pilih sistem penggerak roda.</span>
+                </div>
+
+                <!-- Tambahan: Body Type -->
+                <div class="field">
+                  <label>Body Type (Tipe Bodi) <b>*</b></label>
+                  <select id="f_bodytype" required>
+                    <option value="">Pilih tipe bodi</option>
+                    <option>MPV</option>
+                    <option>SUV</option>
+                    <option>Hatchback</option>
+                    <option>Sedan</option>
+                    <option>City Car</option>
+                    <option>Crossover</option>
+                    <option>Coupe</option>
+                    <option>Pickup / Double Cabin</option>
+                    <option>Van</option>
+                  </select>
+                  <span class="emsg">Pilih tipe bodi kendaraan.</span>
+                </div>
+
+                <div class="field">
+                  <label>Lokasi Penjualan <b>*</b></label>
+                  <select id="f_lokasi" required>
+                    <option value="">Pilih lokasi</option>
+                    <option>Jabodetabek</option>
+                    <option>Jawa Barat</option>
+                    <option>Jawa Tengah</option>
+                    <option>Jawa Timur</option>
+                    <option>Sumatera</option>
+                    <option>Bali &amp; Nusa Tenggara</option>
+                    <option>Kalimantan</option>
+                    <option>Sulawesi</option>
+                    <option>Indonesia Timur</option>
+                  </select>
+                  <span class="emsg">Pilih lokasi penjualan.</span>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>02 — Informasi Harga</legend>
+              <div class="fgrid">
+                <div class="field">
+                  <label>Harga Beli (Rp) <b>*</b></label>
+                  <input type="text" id="f_beli" inputmode="numeric" placeholder="cth: 185.000.000" required>
+                  <span class="emsg">Isi harga beli kendaraan.</span>
+                </div>
+                <div class="field">
+                  <label>Tahun Pembelian <b>*</b></label>
+                  <input type="number" id="f_thbeli" placeholder="cth: 2021" min="1990" max="2026" required>
+                  <span class="emsg">Tahun pembelian wajib diisi.</span>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>03 — Kondisi Kendaraan</legend>
+              <div class="fgrid">
+                <div class="field">
+                  <label>Pernah mengalami kecelakaan? <b>*</b></label>
+                  <div class="opts">
+                    <label class="opt"><input type="radio" name="kecelakaan" value="Tidak"><span>Tidak</span></label>
+                    <label class="opt"><input type="radio" name="kecelakaan" value="Ya"><span>Ya</span></label>
+                  </div>
+                  <span class="emsg">Pilih salah satu.</span>
+                </div>
+                <div class="field">
+                  <label>Pernah terkena banjir? <b>*</b></label>
+                  <div class="opts">
+                    <label class="opt"><input type="radio" name="banjir" value="Tidak"><span>Tidak</span></label>
+                    <label class="opt"><input type="radio" name="banjir" value="Ya"><span>Ya</span></label>
+                  </div>
+                  <span class="emsg">Pilih salah satu.</span>
+                </div>
+                <div class="field full">
+                  <label>Memiliki goresan pada bodi? <b>*</b></label>
+                  <div class="opts">
+                    <label class="opt"><input type="radio" name="goresan" value="Tidak"><span>Tidak Ada</span></label>
+                    <label class="opt"><input type="radio" name="goresan" value="Sedikit"><span>Sedikit</span></label>
+                    <label class="opt"><input type="radio" name="goresan" value="Banyak"><span>Banyak</span></label>
+                  </div>
+                  <span class="emsg">Pilih kondisi goresan bodi.</span>
+                </div>
+                <div class="field">
+                  <label>Kondisi Mobil <b>*</b></label>
+                  <div class="opts">
+                    <label class="opt"><input type="radio" name="kondisi" value="Sangat Baik"><span>Sangat Baik</span></label>
+                    <label class="opt"><input type="radio" name="kondisi" value="Baik"><span>Baik</span></label>
+                    <label class="opt"><input type="radio" name="kondisi" value="Cukup"><span>Cukup</span></label>
+                    <label class="opt"><input type="radio" name="kondisi" value="Buruk"><span>Buruk</span></label>
+                  </div>
+                  <span class="emsg">Pilih kondisi mobil.</span>
+                </div>
+                <div class="field">
+                  <label>Kondisi Mesin <b>*</b></label>
+                  <div class="opts">
+                    <label class="opt"><input type="radio" name="mesin" value="Sangat Baik"><span>Sangat Baik</span></label>
+                    <label class="opt"><input type="radio" name="mesin" value="Baik"><span>Baik</span></label>
+                    <label class="opt"><input type="radio" name="mesin" value="Perlu Perawatan"><span>Perlu Perawatan</span></label>
+                    <label class="opt"><input type="radio" name="mesin" value="Bermasalah"><span>Bermasalah</span></label>
+                  </div>
+                  <span class="emsg">Pilih kondisi mesin.</span>
+                </div>
+              </div>
+            </fieldset>
+
+            <div class="submit-row">
+              <p class="note"><b>Mode Demo.</b> Hasil yang ditampilkan adalah simulasi untuk keperluan tampilan dan belum merupakan output model AI yang sesungguhnya.</p>
+              <button type="submit" class="btn btn-solid" id="btnPredict">
+                Lihat Estimasi
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= RESULT ================= -->
+  <div class="page" id="page-result">
+    <div class="wrap page-head">
+      <div class="eyebrow">Dashboard Hasil</div>
+      <h1 class="h-lg">Estimasi kendaraanmu.</h1>
+      <div class="demo-banner">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v5M12 16.5v.5" />
+        </svg>
+        <div><b>MODE DEMO — DATA SIMULASI.</b> Seluruh angka pada halaman ini dihasilkan dari kalkulasi demo untuk keperluan desain, bukan prediksi model AI (XGBoost, Random Forest, Catboost). Model akan aktif setelah model terlatih terhubung.</div>
+      </div>
+      <div class="veh-head">
+        <div>
+          <h2 class="h-lg" style="font-size:clamp(24px,3vw,34px)" id="rVehicle">—</h2>
+          <div class="meta" id="rMeta">—</div>
+        </div>
+        <span class="demo-tag" style="border-color:var(--line-w);color:var(--grey)">SIMULASI · BUKAN AI</span>
+      </div>
+
+      <div class="dash">
+        <div class="card main-est">
+          <div>
+            <div class="c-label">Estimasi Harga Pasar</div>
+            <div class="big-price" id="rMarket">Rp 0</div>
+            <div class="big-sub">Perkiraan nilai jual kendaraan di pasar saat ini berdasarkan seluruh parameter yang kamu isi.</div>
+          </div>
+          <div class="standby"><span class="pulse"></span>Menunggu model AI — XGBoost · Random Forest · Catboost</div>
+        </div>
+        <div class="tier-grid">
+          <div class="tier">
+            <div class="t-lbl">Jual Cepat</div>
+            <div class="t-val" id="rCepat">Rp 0</div>
+            <div class="t-note">Harga kompetitif agar mobil cepat laku.</div>
+          </div>
+          <div class="tier hero-tier">
+            <div class="t-lbl">Harga Wajar</div>
+            <div class="t-val" id="rWajar">Rp 0</div>
+            <div class="t-note">Titik temu ideal antara penjual &amp; pembeli.</div>
+          </div>
+          <div class="tier">
+            <div class="t-lbl">Harga Maksimal</div>
+            <div class="t-val" id="rMax">Rp 0</div>
+            <div class="t-note">Batas atas dengan ruang negosiasi.</div>
+          </div>
+        </div>
+        <div class="card pl-card">
+          <div class="c-label">Potensi vs Harga Beli</div>
+          <div class="pl-num" id="rPlNum">Rp 0</div>
+          <div class="pl-sub" id="rPlSub">—</div>
+          <div class="pl-bar"><i id="rPlBar"></i></div>
+        </div>
+        <div class="card model-card">
+          <div class="c-label">Perbandingan Model AI <span class="demo-tag">DEMO</span></div>
+          <div class="chart-wrap"><canvas class="chart" id="rChart" width="900" height="300"></canvas></div>
+          <div class="legend">
+            <div><i class="l1"></i>XGBoost Regressor</div>
+            <div><i class="l2"></i>Random Forest Regressor</div>
+            <div><i class="l3"></i>Catboost</div>
+          </div>
+        </div>
+        <div class="card cond-card">
+          <div class="c-label">Ringkasan Kondisi Kendaraan</div>
+          <div class="cond-list" id="rCond"></div>
+        </div>
+      </div>
+
+      <div class="res-actions">
+        <a href="#predict" class="btn btn-solid">Prediksi Ulang</a>
+        <a href="#home" class="btn btn-ghost">Kembali ke Beranda</a>
+      </div>
+    </div>
+    <div style="height:60px"></div>
+  </div>
+
+  <!-- ================= HOW ================= -->
+  <div class="page" id="page-how">
+    <div class="how">
+      <div class="how-wrap">
+        <header class="how-hero">
+          <div class="how-eyebrow rv">Cara Kerja</div>
+          <h1 class="how-title rv">Dari data mobil menjadi <em>keputusan jual.</em></h1>
+          <p class="how-lead rv">AIRIRA menyederhanakan proses penentuan harga menjadi empat langkah yang mudah dipahami siapa pun.</p>
+          <ol class="how-flow rv" aria-label="Alur singkat">
+            <li>Input</li><li>Data</li><li>Model</li><li>Hasil</li>
+          </ol>
+        </header>
+ 
+        <div class="how-grid">
+          <article class="how-card rv">
+            <div class="how-top">
+              <span class="how-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9zM7 5.5H5V21h14V5.5h-2M9 12h6M9 16h4"/></svg></span>
+              <span class="how-num">01</span>
+            </div>
+            <h3>Pengguna Mengisi Informasi Mobil</h3>
+            <p>Isi spesifikasi kendaraan (merek, model, tahun, kilometer, transmisi, bahan bakar, mesin, warna, drivetrain, tipe bodi, lokasi), harga beli, dan kondisi kendaraan melalui formulir yang terstruktur dan tervalidasi.</p>
+            <ul class="how-tags"><li>Spesifikasi</li><li>Harga beli</li><li>Kondisi</li></ul>
+          </article>
+ 
+          <article class="how-card rv">
+            <div class="how-top">
+              <span class="how-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></span>
+              <span class="how-num">02</span>
+            </div>
+            <h3>Sistem Menyiapkan Data</h3>
+            <p>Data kendaraan disusun menjadi profil analisis: fitur numerik, kategori, dan indikator kondisi seperti riwayat kecelakaan, banjir, serta goresan bodi.</p>
+            <ul class="how-tags"><li>Numerik</li><li>Kategori</li><li>Indikator kondisi</li></ul>
+          </article>
+ 
+          <article class="how-card ai rv">
+            <div class="how-top">
+              <span class="how-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span>
+              <span class="how-num">03</span>
+            </div>
+            <h3>Model AI Memprediksi Harga</h3>
+            <p>Tiga model — XGBoost Regressor, Random Forest Regressor, dan Catboost — memperkirakan harga pasar, lalu hasilnya dibandingkan untuk melihat konsensus.</p>
+            <ul class="how-tags"><li>XGBoost</li><li>Random Forest</li><li>Catboost</li></ul>
+          </article>
+ 
+          <article class="how-card rv">
+            <div class="how-top">
+              <span class="how-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span>
+              <span class="how-num">04</span>
+            </div>
+            <h3>Lihat Estimasi &amp; Strategi Jual</h3>
+            <p>Dashboard menampilkan estimasi harga pasar, rekomendasi harga jual cepat/wajar/maksimal, perbandingan model, dan potensi keuntungan atau kerugian terhadap harga beli.</p>
+            <ul class="how-tags"><li>Jual cepat</li><li>Wajar</li><li>Maksimal</li></ul>
+          </article>
+        </div>
+ 
+        <aside class="how-note rv">
+          <span class="how-shield"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg></span>
+          <div class="how-note-text">
+            <h3>Catatan Integritas Data <span class="how-badge">MODE DEMO</span></h3>
+            <p>AIRIRA tidak menampilkan prediksi palsu sebagai hasil model. Selama model AI belum terhubung, seluruh hasil diberi label <b>MODE DEMO</b>. Estimasi aktif akan dijalankan oleh model terlatih begitu dataset dan backend tersedia.</p>
+          </div>
+          <a href="#predict" data-nav="predict" class="how-btn">Coba Formulir</a>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer>
+    <div class="wrap">
+      <div class="foot-grid">
+        <div>
+          <a href="#home" class="logo" data-nav="home"><b></b>AIRIRA</a>
+          <p>Your Car. Its Value. Powered by AI. Platform prediksi harga mobil bekas yang membantu pemilik kendaraan di Indonesia menentukan strategi jual dengan percaya diri.</p>
+        </div>
+        <div>
+          <h4>Navigasi</h4>
+          <a href="#home" data-nav="home">Beranda</a>
+          <a href="#predict" data-nav="predict">Prediksi Harga</a>
+          <a href="#how" data-nav="how">Cara Kerja</a>
+        </div>
+        <div>
+          <h4>Model AI</h4>
+          <a href="#how">XGBoost Regressor</a>
+          <a href="#how">Random Forest Regressor</a>
+          <a href="#how">Catboost</a>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>&copy; 2026 AIRIRA — AI Used Car Price Prediction</span>
+        <span>Mode demo · bukan saran keuangan</span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="analyzing" role="status" aria-live="polite">
+    <div class="an-box"><div class="ring"></div><b>Menganalisis mobilmu...</b><span>Menghitung estimasi harga pasar</span></div>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>
