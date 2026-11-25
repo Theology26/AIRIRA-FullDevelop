@@ -36,7 +36,7 @@
         <a href="#predict" data-nav="predict">Prediksi Harga</a>
         <a href="#how" data-nav="how">Cara Kerja</a>
         <a href="#result" data-nav="result" style="display:none" id="navResult">Hasil</a>
-        <a href="#predict" class="btn btn-solid nav-cta">Mulai Prediksi</a>
+        <a href="#predict" data-nav="predict" class="btn btn-solid nav-cta">Mulai Prediksi</a>
       </div>
       <button id="burger" aria-label="Menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -63,10 +63,10 @@
         </h1>
         <p class="tagline rv">Prediksi harga mobil bekas dengan AI. Kenali nilai pasar kendaraanmu dan tentukan strategi harga yang lebih tepat. <em>AIRIRA</em> membantumu memperkirakan harga pasar, rentang harga jual yang wajar, serta potensi untung atau rugi.</p>
         <div class="hero-cta rv">
-          <a href="#predict" class="btn btn-solid">Mulai Prediksi
+          <a href="#predict" data-nav="predict" class="btn btn-solid">Mulai Prediksi
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </a>
-          <a href="#how" class="btn btn-ghost">Cara Kerja</a>
+          <a href="#how" data-nav="how" class="btn btn-ghost">Cara Kerja</a>
         </div>
         <div class="hero-stats rv">
           <div class="stat"><div class="num" data-count="3">0</div><div class="lbl">Model AI</div></div>
@@ -108,7 +108,7 @@
               <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></svg>
             </div>
             <h3>Tiga Model AI</h3>
-            <p>XGBoost Regressor, Random Forest Regressor, dan Catboost dibandingkan untuk melihat konsensus harga terbaik.</p>
+            <p>CatBoost, XGBoost, dan LightGBM dibandingkan untuk melihat kisaran estimasi harga yang masuk akal.</p>
           </div>
           <div class="feat">
             <div class="ico">
@@ -117,8 +117,8 @@
                 <path d="M12 7v5l3 3" />
               </svg>
             </div>
-            <h3>Estimasi Cepat, Wajar, Maksimal</h3>
-            <p>Tiga skenario harga jual: lepas cepat, harga wajar pasar, dan harga maksimal — lengkap dengan rentang negosiasi.</p>
+            <h3>Rentang Harga Model</h3>
+            <p>Lihat batas bawah, harga konsensus, dan batas atas berdasarkan perbandingan tiga model AI.</p>
           </div>
           <div class="feat">
             <div class="ico">
@@ -186,7 +186,7 @@
             <div class="eyebrow">Cara Kerja</div>
             <h2 class="h-lg">Empat langkah menuju<br>harga jual terbaik.</h2>
           </div>
-          <a href="#how" class="btn btn-ghost">Pelajari Lebih Lanjut</a>
+          <a href="#how" data-nav="how" class="btn btn-ghost">Pelajari Lebih Lanjut</a>
         </div>
         <div class="steps rv">
           <div class="step">
@@ -199,7 +199,7 @@
           </div>
           <div class="step">
             <h3>AI Memprediksi Harga</h3>
-            <p>Model XGBoost, Random Forest, dan Catboost memperkirakan nilai pasar kendaraan.</p>
+            <p>Model CatBoost, XGBoost, dan LightGBM memperkirakan nilai pasar kendaraan.</p>
           </div>
           <div class="step">
             <h3>Lihat Strategi Jual</h3>
@@ -214,7 +214,7 @@
         <div class="eyebrow" style="justify-content:center">Siap Menjual?</div>
         <h2 class="h-lg">Jual dengan yakin.<br>Harga yang kamu pahami.</h2>
         <p class="lead" style="margin:18px auto 36px;text-align:center">Mulai prediksi dan kenali nilai sebenarnya dari mobil bekasmu.</p>
-        <a href="#predict" class="btn btn-solid">Mulai Prediksi</a>
+        <a href="#predict" data-nav="predict" class="btn btn-solid">Mulai Prediksi</a>
       </div>
     </section>
   </div>
@@ -439,7 +439,7 @@
             </fieldset>
 
             <div class="submit-row">
-              <p class="note"><b>Mode Demo.</b> Hasil yang ditampilkan adalah simulasi untuk keperluan tampilan dan belum merupakan output model AI yang sesungguhnya.</p>
+              <p class="note"><b>Tiga model ML aktif.</b> Hasil CatBoost, XGBoost, dan LightGBM dibandingkan untuk membentuk rentang estimasi.</p>
               <button type="submit" class="btn btn-solid" id="btnPredict">
                 Lihat Estimasi
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -463,40 +463,40 @@
           <circle cx="12" cy="12" r="9" />
           <path d="M12 8v5M12 16.5v.5" />
         </svg>
-        <div><b>MODE DEMO — DATA SIMULASI.</b> Seluruh angka pada halaman ini dihasilkan dari kalkulasi demo untuk keperluan desain, bukan prediksi model AI (XGBoost, Random Forest, Catboost). Model akan aktif setelah model terlatih terhubung.</div>
+        <div><b>PERBANDINGAN TIGA MODEL AI.</b> Harga konsensus adalah median prediksi CatBoost, XGBoost, dan LightGBM. Batas bawah dan atas menunjukkan rentang prediksi ketiga model, bukan interval kepastian statistik. Dataset model berasal dari Craigslist AS; nilai Rupiah hanya konversi USD dan belum divalidasi untuk pasar Indonesia.</div>
       </div>
       <div class="veh-head">
         <div>
           <h2 class="h-lg" style="font-size:clamp(24px,3vw,34px)" id="rVehicle">—</h2>
           <div class="meta" id="rMeta">—</div>
         </div>
-        <span class="demo-tag" style="border-color:var(--line-w);color:var(--grey)">SIMULASI · BUKAN AI</span>
+        <span class="demo-tag" style="border-color:var(--line-w);color:var(--grey)">3 MODEL · AI</span>
       </div>
 
       <div class="dash">
         <div class="card main-est">
           <div>
-            <div class="c-label">Estimasi Harga Pasar</div>
+            <div class="c-label">Harga Konsensus Model</div>
             <div class="big-price" id="rMarket">Rp 0</div>
-            <div class="big-sub">Perkiraan nilai jual kendaraan di pasar saat ini berdasarkan seluruh parameter yang kamu isi.</div>
+            <div class="big-sub">Median dari tiga prediksi sebagai titik tengah yang tidak mudah terpengaruh oleh satu model yang terlalu tinggi atau rendah.</div>
           </div>
-          <div class="standby"><span class="pulse"></span>Menunggu model AI — XGBoost · Random Forest · Catboost</div>
+          <div class="standby"><span class="pulse"></span>Model aktif — CatBoost · XGBoost · LightGBM</div>
         </div>
         <div class="tier-grid">
           <div class="tier">
-            <div class="t-lbl">Jual Cepat</div>
+            <div class="t-lbl">Batas Bawah</div>
             <div class="t-val" id="rCepat">Rp 0</div>
-            <div class="t-note">Harga kompetitif agar mobil cepat laku.</div>
+            <div class="t-note">Prediksi terendah dari ketiga model.</div>
           </div>
           <div class="tier hero-tier">
-            <div class="t-lbl">Harga Wajar</div>
+            <div class="t-lbl">Harga Konsensus</div>
             <div class="t-val" id="rWajar">Rp 0</div>
-            <div class="t-note">Titik temu ideal antara penjual &amp; pembeli.</div>
+            <div class="t-note">Median dari estimasi tiga model.</div>
           </div>
           <div class="tier">
-            <div class="t-lbl">Harga Maksimal</div>
+            <div class="t-lbl">Batas Atas</div>
             <div class="t-val" id="rMax">Rp 0</div>
-            <div class="t-note">Batas atas dengan ruang negosiasi.</div>
+            <div class="t-note">Prediksi tertinggi dari ketiga model.</div>
           </div>
         </div>
         <div class="card pl-card">
@@ -506,13 +506,9 @@
           <div class="pl-bar"><i id="rPlBar"></i></div>
         </div>
         <div class="card model-card">
-          <div class="c-label">Perbandingan Model AI <span class="demo-tag">DEMO</span></div>
+          <div class="c-label">Perbandingan Harga per Model <span class="demo-tag">ML</span></div>
+          <div class="model-values" id="rModelValues"></div>
           <div class="chart-wrap"><canvas class="chart" id="rChart" width="900" height="300"></canvas></div>
-          <div class="legend">
-            <div><i class="l1"></i>XGBoost Regressor</div>
-            <div><i class="l2"></i>Random Forest Regressor</div>
-            <div><i class="l3"></i>Catboost</div>
-          </div>
         </div>
         <div class="card cond-card">
           <div class="c-label">Ringkasan Kondisi Kendaraan</div>
@@ -521,8 +517,8 @@
       </div>
 
       <div class="res-actions">
-        <a href="#predict" class="btn btn-solid">Prediksi Ulang</a>
-        <a href="#home" class="btn btn-ghost">Kembali ke Beranda</a>
+        <a href="#predict" data-nav="predict" class="btn btn-solid">Prediksi Ulang</a>
+        <a href="#home" data-nav="home" class="btn btn-ghost">Kembali ke Beranda</a>
       </div>
     </div>
     <div style="height:60px"></div>
@@ -568,8 +564,8 @@
               <span class="how-num">03</span>
             </div>
             <h3>Model AI Memprediksi Harga</h3>
-            <p>Tiga model — XGBoost Regressor, Random Forest Regressor, dan Catboost — memperkirakan harga pasar, lalu hasilnya dibandingkan untuk melihat konsensus.</p>
-            <ul class="how-tags"><li>XGBoost</li><li>Random Forest</li><li>Catboost</li></ul>
+            <p>Tiga model — CatBoost, XGBoost, dan LightGBM — memperkirakan harga secara terpisah. Median menjadi harga konsensus, sedangkan prediksi terendah dan tertinggi membentuk rentang perbandingan.</p>
+            <ul class="how-tags"><li>CatBoost</li><li>XGBoost</li><li>LightGBM</li></ul>
           </article>
  
           <article class="how-card rv">
@@ -586,8 +582,8 @@
         <aside class="how-note rv">
           <span class="how-shield"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg></span>
           <div class="how-note-text">
-            <h3>Catatan Integritas Data <span class="how-badge">MODE DEMO</span></h3>
-            <p>AIRIRA tidak menampilkan prediksi palsu sebagai hasil model. Selama model AI belum terhubung, seluruh hasil diberi label <b>MODE DEMO</b>. Estimasi aktif akan dijalankan oleh model terlatih begitu dataset dan backend tersedia.</p>
+            <h3>Catatan Integritas Data <span class="how-badge">MODEL AKTIF</span></h3>
+            <p>AIRIRA mengirimkan data formulir ke API backend dan menjalankan model CatBoost terlatih. Estimasi utama berasal dari model mean, dilengkapi batas q10 dan q90 untuk memperlihatkan ketidakpastian harga.</p>
           </div>
           <a href="#predict" data-nav="predict" class="how-btn">Coba Formulir</a>
         </aside>
@@ -611,14 +607,14 @@
         </div>
         <div>
           <h4>Model AI</h4>
-          <a href="#how">XGBoost Regressor</a>
-          <a href="#how">Random Forest Regressor</a>
-          <a href="#how">Catboost</a>
+          <a href="#how" data-nav="how">CatBoost</a>
+          <a href="#how" data-nav="how">XGBoost</a>
+          <a href="#how" data-nav="how">LightGBM</a>
         </div>
       </div>
       <div class="foot-bottom">
         <span>&copy; 2026 AIRIRA — AI Used Car Price Prediction</span>
-        <span>Mode demo · bukan saran keuangan</span>
+        <span>Hasil model ML · bukan saran keuangan</span>
       </div>
     </div>
   </footer>

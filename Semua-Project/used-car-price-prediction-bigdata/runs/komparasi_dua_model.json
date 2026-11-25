@@ -1,0 +1,20 @@
+{
+  "model_craigslist": {
+    "volume_data": 222838,
+    "n_test": 45353,
+    "mae": 3448.38,
+    "rmse": 5960.78,
+    "r2": 0.793,
+    "coverage_pct": 81.27,
+    "lebar_rentang": 29987.64
+  },
+  "model_bigdata": {
+    "volume_data": 1072918,
+    "n_test": 215512,
+    "mae": 2813.65,
+    "rmse": 4572.59,
+    "r2": 0.8589,
+    "coverage_pct": 80.23,
+    "lebar_rentang": 28485.04
+  }
+}

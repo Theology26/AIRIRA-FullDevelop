@@ -1,0 +1,26 @@
+[
+  {
+    "model": "CatBoost (GPU)",
+    "mae": 3526.36,
+    "rmse": 6116.21,
+    "r2": 0.7821,
+    "durasi_detik": 0.72,
+    "tipe": "Ordered Boosting (Kategorikal Lengkap)"
+  },
+  {
+    "model": "XGBoost",
+    "mae": 3673.72,
+    "rmse": 6285.15,
+    "r2": 0.7699,
+    "durasi_detik": 2.3,
+    "tipe": "Gradient Boosting"
+  },
+  {
+    "model": "LightGBM",
+    "mae": 3765.04,
+    "rmse": 6395.74,
+    "r2": 0.7617,
+    "durasi_detik": 1.18,
+    "tipe": "Histogram Boosting"
+  }
+]

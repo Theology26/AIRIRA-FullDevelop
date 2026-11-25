@@ -913,6 +913,29 @@ label b {
   grid-column: 1/-1;
 }
 
+.model-values {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.model-value {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.model-value b {
+  color: var(--ink);
+  font-size: 16px;
+}
+
 .pl-num {
   font: 800 clamp(30px, 3.6vw, 46px) var(--display);
   letter-spacing: -.04em;
@@ -1554,6 +1577,9 @@ footer .foot-grid > div > a:not(.logo):hover {
   .submit-row {
     flex-direction: column;
     align-items: stretch;
+  }
+  .model-values {
+    grid-template-columns: 1fr;
   }
   .veh-head {
     flex-direction: column;

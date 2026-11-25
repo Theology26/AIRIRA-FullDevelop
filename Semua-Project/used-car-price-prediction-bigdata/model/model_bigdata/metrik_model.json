@@ -1,0 +1,17 @@
+{
+  "model_tipe": "bigdata_10_fitur_gabungan",
+  "total_data": 1072918,
+  "n_train_fit": 771833,
+  "n_cal": 85762,
+  "n_test": 215323,
+  "test_mae": 2815.45,
+  "test_rmse": 4570.62,
+  "test_r2": 0.8588,
+  "coverage_90": 80.27,
+  "rata_lebar_rentang": 28485.03,
+  "baseline_mae": 8945.97,
+  "reduksi_error_pct": 68.53,
+  "throughput_baris_per_detik": 13928.0,
+  "durasi_mean_detik": 55.4,
+  "durasi_total_detik": 127.4
+}

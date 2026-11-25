@@ -99,6 +99,7 @@ beli.addEventListener('input', () => {
   beli.value = d ? Number(d).toLocaleString('id-ID') : '';
 });
 const fmtIDR = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+const MODEL_ORDER = ['CatBoost', 'XGBoost', 'LightGBM'];
 
 /* ============ Validation ============ */
 function setErr(input, msgEl, bad) {
@@ -120,37 +121,162 @@ document.querySelectorAll('#predictForm input, #predictForm select').forEach(el 
   });
 });
 
-/* ============ Demo Estimator ============ */
-function demoEstimate(d) {
-  const now = 2026, age = Math.max(0, now - d.tahun);
-  let v = d.beli * Math.max(.22, Math.pow(.87, age));
-  v *= 1 - Math.min(.16, d.km / 12000 * .011);
-  
-  const body = { 'Sangat Baik': 1, 'Baik': .95, 'Cukup': .85, 'Buruk': .72 }[d.kondisi];
-  const eng = { 'Sangat Baik': 1, 'Baik': .96, 'Perlu Perawatan': .85, 'Bermasalah': .68 }[d.mesin];
-  
-  v *= body * eng;
-  if (d.kecelakaan === 'Ya') v *= .91;
-  if (d.banjir === 'Ya') v *= .88;
-  if (d.goresan === 'Sedikit') v *= .97; else if (d.goresan === 'Banyak') v *= .93;
-  v *= { Toyota: 1.04, Honda: 1.03, Daihatsu: 1, Suzuki: .97, Mitsubishi: .98, Nissan: .97, Wuling: .96 }[d.merk] || .96;
-  if (d.transmisi === 'Otomatis') v *= 1.03;
-  if (d.lokasi === 'Jabodetabek') v *= 1.02; else if (['Sumatera', 'Indonesia Timur', 'Kalimantan', 'Sulawesi'].includes(d.lokasi)) v *= .96;
+/* ============ Real ML API Submission ============ */
+const predictForm = document.getElementById('predictForm');
 
-  // Penyesuaian kalkulasi demo berbasis warna, drivetrain, dan body type
-  if (['Hitam', 'Putih', 'Perak (Silver)'].includes(d.warna)) v *= 1.01; // Warna populer favorit pasar
-  if (['AWD', '4WD'].includes(d.drivetrain)) v *= 1.03;
-  
-  const market = Math.round(v / 1e5) * 1e5;
-  return {
-    market,
-    cepat: market * .93,
-    wajar: market,
-    max: market * 1.07,
-    models: [
-      Math.round(market * .985 / 1e5) * 1e5,
-      Math.round(market * 1.008 / 1e5) * 1e5,
-      Math.round(market * .968 / 1e5) * 1e5
-    ]
-  };
+if (predictForm) {
+  predictForm.addEventListener('submit', async event => {
+    event.preventDefault();
+
+    const fields = [
+      'f_merk', 'f_model', 'f_tahun', 'f_km', 'f_mesin', 'f_warna',
+      'f_drivetrain', 'f_bodytype', 'f_lokasi', 'f_beli', 'f_thbeli'
+    ];
+    let valid = true;
+
+    fields.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el || !el.closest('.field')) return;
+      const required = el.hasAttribute('required');
+      if (required && !el.value.trim()) {
+        el.classList.add('err');
+        const msg = el.closest('.field').querySelector('.emsg');
+        if (msg) msg.classList.add('show');
+        valid = false;
+      }
+    });
+
+    ['transmisi', 'bbm', 'kecelakaan', 'banjir', 'goresan', 'kondisi', 'mesin'].forEach(name => {
+      if (!document.querySelector(`input[name="${name}"]:checked`)) {
+        const input = document.querySelector(`input[name="${name}"]`);
+        if (input) {
+          const field = input.closest('.field');
+          field.classList.add('field-error');
+          const msg = field.querySelector('.emsg');
+          if (msg) msg.classList.add('show');
+        }
+        valid = false;
+      }
+    });
+
+    if (!valid) {
+      predictForm.querySelector('.err, .field-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    const value = id => document.getElementById(id).value;
+    const radio = name => document.querySelector(`input[name="${name}"]:checked`)?.value || '';
+    const payload = {
+      year: Number(value('f_tahun')),
+      odometer_km: Number(value('f_km')),
+      engine_cc: Number(value('f_mesin')),
+      buy_price_idr: Number(value('f_beli').replace(/\D/g, '')),
+      buy_year: Number(value('f_thbeli')),
+      manufacturer: value('f_merk'),
+      model: value('f_model'),
+      transmission: radio('transmisi'),
+      fuel: radio('bbm'),
+      body_type: value('f_bodytype'),
+      drive: value('f_drivetrain').toLowerCase(),
+      paint_color: value('f_warna'),
+      accident: radio('kecelakaan'),
+      flood: radio('banjir'),
+      scratches: radio('goresan'),
+      condition: radio('kondisi'),
+      engine_condition: radio('mesin'),
+      location: value('f_lokasi')
+    };
+
+    const analyzing = document.getElementById('analyzing');
+    const button = document.getElementById('btnPredict');
+    analyzing?.classList.add('show');
+    button.disabled = true;
+
+    try {
+      const response = await fetch('/api/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Prediksi gagal dijalankan.');
+
+      document.getElementById('rVehicle').textContent = `${payload.year} ${payload.manufacturer} ${payload.model}`;
+      document.getElementById('rMeta').textContent =
+        `${payload.odometer_km.toLocaleString('id-ID')} km · ${payload.transmission} · ${payload.fuel} · ${payload.body_type}`;
+      document.getElementById('rMarket').textContent = fmtIDR(result.estimate_idr);
+      document.getElementById('rCepat').textContent = fmtIDR(result.fast_idr);
+      document.getElementById('rWajar').textContent = fmtIDR(result.fair_idr);
+      document.getElementById('rMax').textContent = fmtIDR(result.maximum_idr);
+      const modelPredictions = MODEL_ORDER.map(name => [name, result.model_predictions_idr[name]]);
+      document.getElementById('rModelValues').innerHTML = modelPredictions
+        .map(([name, price]) => `<div class="model-value"><span>${name}</span><b>${fmtIDR(price)}</b></div>`)
+        .join('');
+
+      const pl = document.getElementById('rPlNum');
+      pl.textContent = fmtIDR(Math.abs(result.profit_idr));
+      pl.classList.toggle('profit', result.profit_idr >= 0);
+      pl.classList.toggle('loss', result.profit_idr < 0);
+      document.getElementById('rPlSub').textContent =
+        result.profit_idr >= 0 ? 'Potensi keuntungan terhadap harga beli' : 'Potensi kerugian terhadap harga beli';
+      document.getElementById('rPlBar').style.width =
+        `${Math.min(100, Math.max(3, Math.abs(result.profit_idr) / payload.buy_price_idr * 100))}%`;
+
+      document.getElementById('rCond').innerHTML = [
+        ['Tahun', payload.year],
+        ['Kilometer', `${payload.odometer_km.toLocaleString('id-ID')} km`],
+        ['Kondisi', payload.condition],
+        ['Mesin', payload.engine_condition],
+        ['Kecelakaan', payload.accident],
+        ['Banjir', payload.flood],
+        ['Goresan', payload.scratches]
+      ].map(([label, val]) => `<div><span>${label}</span><b>${val}</b></div>`).join('');
+
+      drawModelComparison(modelPredictions);
+      go('result');
+      document.getElementById('navResult').style.display = '';
+      document.getElementById('mnavResult').style.display = '';
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      analyzing?.classList.remove('show');
+      button.disabled = false;
+    }
+  });
+}
+
+function drawModelComparison(entries) {
+  const canvas = document.getElementById('rChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const width = canvas.width;
+  const height = canvas.height;
+  ctx.clearRect(0, 0, width, height);
+
+  const values = entries.map(([, value]) => value);
+  const labels = entries.map(([name]) => name);
+  const modelColors = { CatBoost: '#1FAE6A', XGBoost: '#AFC4F8', LightGBM: '#7A7F87' };
+  const min = Math.min(0, ...values);
+  const max = Math.max(...values) * 1.45;
+  const left = 150;
+  const right = 40;
+  const top = 40;
+  const bottom = 55;
+  const chartWidth = width - left - right;
+  const chartHeight = height - top - bottom;
+
+  ctx.font = '22px Figtree, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1B1D21';
+  values.forEach((value, index) => {
+    const y = top + (chartHeight / (values.length - 1)) * index;
+    const ratio = value / Math.max(1, max - min);
+    const barWidth = chartWidth * ratio;
+    ctx.fillStyle = '#7A7F87';
+    ctx.fillText(labels[index], 24, y);
+    ctx.fillStyle = modelColors[labels[index]];
+    ctx.fillRect(left, y - 20, barWidth, 40);
+    ctx.fillStyle = '#1B1D21';
+    ctx.fillText(fmtIDR(value), left + barWidth + 16, y);
+  });
 }

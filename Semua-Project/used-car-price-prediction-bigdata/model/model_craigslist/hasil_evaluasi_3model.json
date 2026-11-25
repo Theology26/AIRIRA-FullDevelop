@@ -1,0 +1,26 @@
+{
+  "CatBoost": {
+    "mae": 3526.36,
+    "rmse": 6116.21,
+    "r2": 0.7821,
+    "cakupan_90": 81.33,
+    "waktu_detik": 57.34,
+    "tipe": "Ordered Boosting (GPU)"
+  },
+  "XGBoost": {
+    "mae": 3632.91,
+    "rmse": 6241.04,
+    "r2": 0.7731,
+    "cakupan_90": "N/A",
+    "waktu_detik": 1.94,
+    "tipe": "Histogram Gradient Boosting (GPU)"
+  },
+  "LightGBM": {
+    "mae": 3726.05,
+    "rmse": 6346.67,
+    "r2": 0.7654,
+    "cakupan_90": "N/A",
+    "waktu_detik": 0.81,
+    "tipe": "Histogram Gradient Boosting"
+  }
+}
