@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3.1">
 </head>
 <body>
 
@@ -33,10 +33,11 @@
       <a href="#home" class="logo" data-nav="home"><b></b>AIRIRA</a>
       <div class="nav-links">
         <a href="#home" data-nav="home" class="active">Beranda</a>
-        <a href="#predict" data-nav="predict">Prediksi Harga</a>
+        <a href="#wawasan-pasar" data-jump="wawasan-pasar">Dashboard Pasar</a>
+        <a href="#predict" data-nav="predict">Form Lengkap</a>
         <a href="#how" data-nav="how">Cara Kerja</a>
         <a href="#result" data-nav="result" style="display:none" id="navResult">Hasil</a>
-        <a href="#predict" data-nav="predict" class="btn btn-solid nav-cta">Mulai Prediksi</a>
+        <a href="#cek-iklan" data-jump="cek-iklan" class="btn btn-solid nav-cta">Cek Harga Mobil</a>
       </div>
       <button id="burger" aria-label="Menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -48,8 +49,10 @@
 
   <div id="mobileMenu">
     <a href="#home" data-nav="home">Beranda</a>
-    <a href="#predict" data-nav="predict">Prediksi Harga</a>
+    <a href="#wawasan-pasar" data-jump="wawasan-pasar">Dashboard Pasar</a>
+    <a href="#predict" data-nav="predict">Form Lengkap</a>
     <a href="#how" data-nav="how">Cara Kerja</a>
+    <a href="#cek-iklan" data-jump="cek-iklan">Cek Harga Mobil</a>
     <a href="#result" data-nav="result" id="mnavResult" style="display:none">Hasil Prediksi</a>
   </div>
 
@@ -63,10 +66,10 @@
         </h1>
         <p class="tagline rv">Prediksi harga mobil bekas dengan AI. Kenali nilai pasar kendaraanmu dan tentukan strategi harga yang lebih tepat. <em>AIRIRA</em> membantumu memperkirakan harga pasar, rentang harga jual yang wajar, serta potensi untung atau rugi.</p>
         <div class="hero-cta rv">
-          <a href="#predict" data-nav="predict" class="btn btn-solid">Mulai Prediksi
+          <a href="#cek-iklan" data-jump="cek-iklan" class="btn btn-solid">Cek Harga Mobil
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </a>
-          <a href="#how" data-nav="how" class="btn btn-ghost">Cara Kerja</a>
+          <a href="#predict" data-nav="predict" class="btn btn-ghost">Form Lengkap</a>
         </div>
         <div class="hero-stats rv">
           <div class="stat"><div class="num" data-count="3">0</div><div class="lbl">Model AI</div></div>
@@ -217,6 +220,249 @@
         <a href="#predict" data-nav="predict" class="btn btn-solid">Mulai Prediksi</a>
       </div>
     </section>
+
+    <!-- ================= WAWASAN PASAR (3 BAB CERITA) ================= -->
+    <section id="wawasan-pasar" class="story-sec">
+      <div class="wrap">
+        <header class="story-header">
+          <span class="source-chip" id="storyMetaChip">Data iklan AS, kurs Rp 16.000/USD</span>
+          <h2 class="h-lg story-main-title">Sebelum Transfer DP, Cek 3 Hal Ini</h2>
+          <p class="story-sub">Pahami laju turun harga, selisih dealer, dan kewajaran iklan sebelum membayar.</p>
+          <div class="story-anchors">
+            <a href="#bab-1" class="story-anchor" data-jump="bab-1">1. Seberapa cepat harga turun?</a>
+            <a href="#bab-2" class="story-anchor" data-jump="bab-2">2. Dealer atau perorangan?</a>
+            <a href="#cek-iklan" class="story-anchor" data-jump="cek-iklan">3. Cek iklan incaranmu</a>
+          </div>
+        </header>
+
+        <div class="story-stack">
+          <!-- BAB 1: Seberapa cepat harganya turun? -->
+          <article class="story-card" id="bab-1" data-chapter="bab1">
+            <div class="story-top">
+              <span class="source-chip">Data pasar AS</span>
+            </div>
+            <h3 class="story-q">Tebak dulu: berapa persen harga mobil di AS turun dalam 3 tahun?</h3>
+            <div class="quiz-grid" id="b1QuizGrid">
+              <button type="button" class="quiz-btn" data-guess="lt25">kurang dari 25%</button>
+              <button type="button" class="quiz-btn" data-guess="25-40">25 sampai 40%</button>
+              <button type="button" class="quiz-btn" data-guess="40-55">40 sampai 55%</button>
+              <button type="button" class="quiz-btn" data-guess="gt55">lebih dari 55%</button>
+            </div>
+            <div class="five-sec" id="b1FiveSec">
+              <span class="big-stat skel-line" id="b1BigStat">...</span>
+              <span class="five-text" id="b1BigDesc">Pilih satu perkiraan di atas untuk melihat angka dari pasar AS.</span>
+            </div>
+
+            <div class="brand-toggles" id="b1BrandToggles"></div>
+            <div class="d-chart-box"><canvas id="b1AgeChart"></canvas></div>
+            <p class="chart-note">Garis dihaluskan. Sumber: pasar AS.</p>
+
+            <div class="sub-block">
+              <div class="story-top">
+                <strong class="sub-title">Kalau kilometernya bertambah</strong>
+              </div>
+              <div class="slider-row">
+                <label for="b1SegSel" class="lbl-inline">Jenis bodi:</label>
+                <select id="b1SegSel" class="sel-inline">
+                  <option value="all">Semua jenis</option>
+                  <option value="sedan">Sedan</option>
+                  <option value="suv">SUV</option>
+                  <option value="hatchback">Hatchback</option>
+                  <option value="truck">Pickup / Truk</option>
+                </select>
+                <label for="b1KmSlider" class="lbl-inline">Jarak tempuh: <strong id="b1KmVal">100.000 km</strong></label>
+                <input type="range" id="b1KmSlider" min="20000" max="320000" step="20000" value="100000">
+              </div>
+              <p class="km-sentence" id="b1KmText">Memuat pola jarak tempuh dari pasar AS...</p>
+            </div>
+
+            <details class="story-acc">
+              <summary>Cara membaca</summary>
+              <p>Ini pola pasar AS dan belum diuji untuk Indonesia. Grafik membandingkan mobil berbagai tahun produksi hari ini, bukan melacak satu mobil dari tahun ke tahun.</p>
+            </details>
+            <p class="story-next">Lalu, apakah membeli di dealer di pasar AS jauh lebih mahal?</p>
+          </article>
+
+          <!-- BAB 2: Dealer atau perorangan? -->
+          <article class="story-card" id="bab-2" data-chapter="bab2">
+            <div class="story-top">
+              <span class="source-chip">Data pasar AS</span>
+            </div>
+            <h3 class="story-q skel-text" id="b2Title">Beli di dealer? Di pasar AS, memuat selisih harga...</h3>
+            <div class="five-sec">
+              <span class="big-stat" id="b2BigStat">...</span>
+              <span class="five-text" id="b2BigDesc">Selisih harga dealer terhadap perorangan di pasar AS untuk mobil yang sama.</span>
+            </div>
+            <p class="chart-top-stat" id="b2TopTotal">Memuat perbandingan merek di pasar AS...</p>
+            <div class="d-chart-box"><canvas id="b2DealerChart"></canvas></div>
+            <details class="story-acc">
+              <summary>Cara membaca</summary>
+              <p>Data dealer hanya dari satu negara bagian di AS, data perorangan dari seluruh AS, dan sebagian iklan perorangan sebenarnya dealer. Anggap ini arah, bukan angka pasti.</p>
+            </details>
+            <p class="story-next">Sekarang saatnya memeriksa kewajaran iklan yang sedang kamu lihat.</p>
+          </article>
+
+          <!-- BAB 3: Iklan yang lagi kamu lihat, wajar atau tidak? -->
+          <article class="story-card" id="cek-iklan" data-chapter="bab3">
+            <div class="story-top">
+              <span class="source-chip" id="cekSourceChip">Data pasar AS, kurs Rp 16.000/USD</span>
+              <span class="badge-pill ok" id="cekAgreementBadge">Perkiraan stabil</span>
+            </div>
+            <h3 class="story-q">Iklan yang lagi kamu lihat, wajar atau tidak?</h3>
+            <div class="five-sec">
+              <span class="big-stat" id="cekBigEst">Rp 325 jt</span>
+              <span class="five-text" id="cekBigDesc">Harga tengah pasar dari perkiraan AI untuk iklan yang kamu masukkan.</span>
+            </div>
+
+            <form id="cekForm" novalidate>
+              <div class="quick-grid">
+                <div class="q-field">
+                  <label for="d_merk">Merek</label>
+                  <select id="d_merk"></select>
+                </div>
+                <div class="q-field">
+                  <label for="d_model">Model</label>
+                  <select id="d_model"></select>
+                </div>
+                <div class="q-field">
+                  <label for="d_tahun">Tahun</label>
+                  <input type="number" id="d_tahun" min="1990" max="2026" value="2019">
+                </div>
+                <div class="q-field">
+                  <label for="d_km">Kilometer</label>
+                  <input type="number" id="d_km" min="0" value="105000">
+                </div>
+                <div class="q-field">
+                  <label for="d_harga_jt">Harga iklan (juta Rp)</label>
+                  <div class="price-input-row">
+                    <input type="number" id="d_harga_jt" min="10" max="5000" step="1" value="296">
+                    <span class="unit-tag" id="d_harga_preview">Rp 296 jt</span>
+                    <button type="submit" class="btn btn-solid cek-btn" id="btnCekIklan">Cek</button>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" class="adv-toggle" id="btnToggleAdv">+ Opsi lanjutan</button>
+              <div class="adv-panel" id="advPanel">
+                <div class="q-field">
+                  <label for="d_silinder">Silinder</label>
+                  <select id="d_silinder">
+                    <option value="">Tidak diisi</option>
+                    <option value="3 cylinders">3 Silinder</option>
+                    <option value="4 cylinders">4 Silinder</option>
+                    <option value="6 cylinders">6 Silinder</option>
+                    <option value="8 cylinders">8 Silinder</option>
+                  </select>
+                </div>
+                <div class="q-field">
+                  <label for="d_drive">Penggerak</label>
+                  <select id="d_drive">
+                    <option value="">Tidak diisi</option>
+                    <option value="fwd">FWD</option>
+                    <option value="rwd">RWD</option>
+                    <option value="awd">AWD / 4WD</option>
+                  </select>
+                </div>
+                <div class="q-field">
+                  <label for="d_trans">Transmisi</label>
+                  <select id="d_trans">
+                    <option value="">Tidak diisi</option>
+                    <option value="Otomatis">Otomatis</option>
+                    <option value="Manual">Manual</option>
+                  </select>
+                </div>
+                <div class="q-field">
+                  <label for="d_bbm">Bahan Bakar</label>
+                  <select id="d_bbm">
+                    <option value="">Tidak diisi</option>
+                    <option value="Bensin">Bensin</option>
+                    <option value="Diesel">Diesel</option>
+                    <option value="Hibrida">Hibrida</option>
+                    <option value="Listrik">Listrik</option>
+                  </select>
+                </div>
+                <div class="q-field">
+                  <label for="d_bodi">Tipe Bodi</label>
+                  <select id="d_bodi">
+                    <option value="">Tidak diisi</option>
+                    <option value="Sedan">Sedan</option>
+                    <option value="SUV">SUV</option>
+                    <option value="MPV">MPV</option>
+                    <option value="Hatchback">Hatchback</option>
+                    <option value="Pickup / Double Cabin">Pickup</option>
+                  </select>
+                </div>
+                <div class="q-field">
+                  <label for="d_warna">Warna</label>
+                  <select id="d_warna">
+                    <option value="">Tidak diisi</option>
+                    <option value="Hitam">Hitam</option>
+                    <option value="Putih">Putih</option>
+                    <option value="Perak (Silver)">Perak</option>
+                    <option value="Abu-abu (Grey)">Abu-abu</option>
+                    <option value="Merah">Merah</option>
+                    <option value="Biru">Biru</option>
+                  </select>
+                </div>
+              </div>
+            </form>
+
+            <!-- 4a Hasil -->
+            <div class="verdict-box" id="cekVerdictBox">
+              <div class="range-bar-wrap">
+                <div class="range-bar" id="cekRangeBar">
+                  <div class="rz-low"></div>
+                  <div class="rz-mid"></div>
+                  <div class="rz-high"></div>
+                  <div class="range-pin" id="cekPin" style="left:50%"></div>
+                  <div class="range-pin-label" id="cekPinLbl" style="left:50%">Iklan kamu</div>
+                </div>
+                <div class="range-labels">
+                  <div>Terlalu murah, periksa dulu<br><b id="cekLowVal">Rp 0 jt</b></div>
+                  <div>Wajar<br><b id="cekMidVal">Rp 0 jt</b></div>
+                  <div>Kemahalan<br><b id="cekHighVal">Rp 0 jt</b></div>
+                </div>
+              </div>
+              <p class="verdict-line" id="cekVerdictText">Memuat hasil pemeriksaan iklan...</p>
+              <p class="disclaimer-line">Data pasar AS, kurs Rp 16.000/USD. Perkiraan bisa berbeda dari harga transaksi mobil bekas di Indonesia.</p>
+            </div>
+
+            <!-- 4b Kenapa harganya segini? -->
+            <div class="sub-block" id="cekWaterfallBox">
+              <h4 class="sub-title">Kenapa harganya segini?</h4>
+              <p class="chart-top-stat" id="cekBaseLine">Mobil rata-rata di data: Rp 0 jt</p>
+              <div class="d-chart-box"><canvas id="cekWaterfallChart"></canvas></div>
+              <ul class="factor-notes" id="cekFactorNotes"></ul>
+            </div>
+
+            <!-- 4c Kalau dijual nanti -->
+            <div class="sub-block" id="cekResaleBox">
+              <div class="story-top">
+                <h4 class="sub-title">Kalau dijual nanti</h4>
+                <span class="chart-note-pill">diperhalus</span>
+              </div>
+              <div class="slider-row">
+                <label for="cekKmYrSlider" class="lbl-inline">Pemakaian per tahun: <strong id="cekKmYrLbl">15.000 km/thn</strong></label>
+                <input type="range" id="cekKmYrSlider" min="5000" max="30000" step="1000" value="15000">
+              </div>
+              <div class="resale-cards" id="cekResaleCards"></div>
+              <div class="d-chart-box mini-chart"><canvas id="cekResaleChart"></canvas></div>
+              <p class="resale-summary" id="cekResaleSummary">Dalam 3 tahun, mobil ini kehilangan sekitar Rp 0 jt (0%).</p>
+              <p class="chart-note">Belum memuat inflasi, perubahan kurs, atau pergantian generasi model.</p>
+            </div>
+
+            <details class="story-acc">
+              <summary>Cara membaca</summary>
+              <p>Kisaran wajar mencakup sekitar 8 dari 10 mobil sejenis di data pasar AS. Sekitar 3 dari 4 perkiraan meleset kurang dari 20%. Angka ini bukan pengganti pemeriksaan fisik mobil.</p>
+            </details>
+
+            <div class="story-close-cta">
+              <a href="#predict" data-nav="predict" class="btn btn-solid">Mau detail lengkap? Buka Form Lengkap</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- ================= PREDICT ================= -->
@@ -232,7 +478,6 @@
               <li>Informasi kendaraan</li>
               <li>Informasi harga</li>
               <li>Kondisi kendaraan</li>
-              <li>Harga Belum Di konversi ke Rupiah</li>
             </ol>
           </aside>
           <div class="form-main">
@@ -250,6 +495,18 @@
                     <option>Mitsubishi</option>
                     <option>Nissan</option>
                     <option>Wuling</option>
+                    <option>Hyundai</option>
+                    <option>Kia</option>
+                    <option>Mazda</option>
+                    <option>BMW</option>
+                    <option>Mercedes-Benz</option>
+                    <option>Volkswagen</option>
+                    <option>Ford</option>
+                    <option>Chevrolet</option>
+                    <option>Subaru</option>
+                    <option>Jeep</option>
+                    <option>Lexus</option>
+                    <option>Audi</option>
                     <option>Lainnya</option>
                   </select>
                   <span class="emsg">Pilih merek kendaraan.</span>
@@ -302,6 +559,19 @@
                     <option value="3000">&gt; 2.500 cc</option>
                   </select>
                   <span class="emsg">Pilih kapasitas mesin.</span>
+                </div>
+
+                <!-- Konfigurasi Silinder (Otomatis Standar Indo atau Manual) -->
+                <div class="field">
+                  <label>Jumlah Silinder Mesin</label>
+                  <select id="f_silinder">
+                    <option value="auto">Otomatis (Sesuai Standar Mobil Indonesia)</option>
+                    <option value="3 cylinders">3 Silinder (&le; 1.000 cc: Agya, Raize, Sigra 1.0)</option>
+                    <option value="4 cylinders">4 Silinder (Standar Umum: Avanza, Innova, Fortuner, Pajero, dll.)</option>
+                    <option value="5 cylinders">5 Silinder</option>
+                    <option value="6 cylinders">6 Silinder (V6: Alphard 3.5, Camry 3.5, Pajero V6)</option>
+                    <option value="8 cylinders">8 Silinder (V8: Land Cruiser)</option>
+                  </select>
                 </div>
 
                 <!-- Tambahan: Warna Dasar Kendaraan -->
@@ -439,7 +709,10 @@
             </fieldset>
 
             <div class="submit-row">
-              <p class="note"><b>Tiga model ML aktif.</b> Hasil CatBoost, XGBoost, dan LightGBM dibandingkan untuk membentuk rentang estimasi.</p>
+              <div>
+                <p class="form-error" id="predictError" role="alert" hidden></p>
+                <p class="note"><b>Tiga model ML aktif.</b> Hasil CatBoost, XGBoost, dan LightGBM dibandingkan untuk membentuk rentang estimasi.</p>
+              </div>
               <button type="submit" class="btn btn-solid" id="btnPredict">
                 Lihat Estimasi
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -463,56 +736,95 @@
           <circle cx="12" cy="12" r="9" />
           <path d="M12 8v5M12 16.5v.5" />
         </svg>
-        <div><b>PERBANDINGAN TIGA MODEL AI.</b> Harga konsensus adalah median prediksi CatBoost, XGBoost, dan LightGBM. Batas bawah dan atas menunjukkan rentang prediksi ketiga model, bukan interval kepastian statistik. Dataset model berasal dari Craigslist AS; nilai Rupiah hanya konversi USD dan belum divalidasi untuk pasar Indonesia.</div>
+        <div><b>CATATAN KUALITAS MODEL.</b> Batas Bawah, Harga Rekomendasi, dan Batas Atas memakai konsensus 3 model spesialis (XGBoost, CatBoost, LightGBM): nilai terendah, median, dan tertinggi dari ketiga estimasi. Model Big Data (1,05 juta iklan pasar AS) tampil sebagai pembanding.</div>
       </div>
       <div class="veh-head">
         <div>
-          <h2 class="h-lg" style="font-size:clamp(24px,3vw,34px)" id="rVehicle">—</h2>
-          <div class="meta" id="rMeta">—</div>
+          <h2 class="h-lg" style="font-size:clamp(24px,3vw,34px)" id="rVehicle">-</h2>
+          <div class="meta" id="rMeta">-</div>
         </div>
-        <span class="demo-tag" style="border-color:var(--line-w);color:var(--grey)">3 MODEL · AI</span>
+        <span class="demo-tag" style="border-color:var(--line-w);color:var(--grey)">KONSENSUS 3 MODEL</span>
       </div>
 
       <div class="dash">
         <div class="card main-est">
           <div>
-            <div class="c-label">Harga Konsensus Model</div>
+            <div class="c-label">Harga Rekomendasi <span class="badge-pill ok" id="rConsensusBadge">Kesepakatan stabil</span></div>
             <div class="big-price" id="rMarket">Rp 0</div>
-            <div class="big-sub">Median dari tiga prediksi sebagai titik tengah yang tidak mudah terpengaruh oleh satu model yang terlalu tinggi atau rendah.</div>
+            <div class="big-sub">Nilai tengah (median) dari estimasi XGBoost, CatBoost, dan LightGBM. Median dipilih karena tidak mudah ditarik oleh satu model yang menyimpang.</div>
+            <div class="spread-row">
+              <span class="source-chip" id="rSpread">Menunggu prediksi.</span>
+              <span class="source-chip" id="rCrossCheck" hidden></span>
+            </div>
           </div>
-          <div class="standby"><span class="pulse"></span>Model aktif — CatBoost · XGBoost · LightGBM</div>
+          <div class="standby"><span class="pulse"></span>Ketiga model spesialis aktif · pembanding Big Data dihitung di latar</div>
         </div>
         <div class="tier-grid">
           <div class="tier">
             <div class="t-lbl">Batas Bawah</div>
-            <div class="t-val" id="rCepat">Rp 0</div>
-            <div class="t-note">Prediksi terendah dari ketiga model.</div>
+            <div class="t-val" id="rLow">Rp 0</div>
+            <div class="t-note">Nilai terendah dari XGBoost, CatBoost, dan LightGBM.</div>
           </div>
           <div class="tier hero-tier">
-            <div class="t-lbl">Harga Konsensus</div>
-            <div class="t-val" id="rWajar">Rp 0</div>
-            <div class="t-note">Median dari estimasi tiga model.</div>
+            <div class="t-lbl">Harga Rekomendasi</div>
+            <div class="t-val" id="rMid">Rp 0</div>
+            <div class="t-note">Median (nilai tengah) dari ketiga model.</div>
           </div>
           <div class="tier">
             <div class="t-lbl">Batas Atas</div>
-            <div class="t-val" id="rMax">Rp 0</div>
-            <div class="t-note">Prediksi tertinggi dari ketiga model.</div>
+            <div class="t-val" id="rHigh">Rp 0</div>
+            <div class="t-note">Nilai tertinggi dari XGBoost, CatBoost, dan LightGBM.</div>
           </div>
+        </div>
+        <div class="card model-card">
+          <div class="c-label">Perbandingan 3 Model Spesialis (Sumber Rentang) <span class="demo-tag">ML</span></div>
+          <div class="model-values" id="rModelValues"></div>
+          <div class="chart-wrap"><canvas class="chart" id="rChart" width="900" height="300"></canvas></div>
+          <p class="chart-note" id="rChartNote">Rentang terang pada grafik = Batas Bawah sampai Batas Atas; garis putus-putus = Harga Rekomendasi (median).</p>
         </div>
         <div class="card pl-card">
           <div class="c-label">Potensi vs Harga Beli</div>
           <div class="pl-num" id="rPlNum">Rp 0</div>
-          <div class="pl-sub" id="rPlSub">—</div>
+          <div class="pl-pct" id="rPlPct">-</div>
+          <div class="pl-sub" id="rPlSub">-</div>
           <div class="pl-bar"><i id="rPlBar"></i></div>
         </div>
-        <div class="card model-card">
-          <div class="c-label">Perbandingan Harga per Model <span class="demo-tag">ML</span></div>
-          <div class="model-values" id="rModelValues"></div>
-          <div class="chart-wrap"><canvas class="chart" id="rChart" width="900" height="300"></canvas></div>
+        <div class="card insight-card">
+          <div class="c-label">Analisis Bisnis</div>
+          <div class="ins-block">
+            <div class="ins-h">Posisi harga beli</div>
+            <div class="range-bar-wrap">
+              <div class="range-bar">
+                <div class="rz-low"></div>
+                <div class="rz-mid"></div>
+                <div class="rz-high"></div>
+                <div class="range-pin" id="rPin" style="left:50%"></div>
+                <div class="range-pin-label" id="rPinLbl" style="left:50%">Harga belimu</div>
+              </div>
+              <div class="range-labels">
+                <div>Di bawah rentang<br><b id="rPosLow">-</b></div>
+                <div>Wajar<br><b id="rPosMid">-</b></div>
+                <div>Di atas rentang<br><b id="rPosHigh">-</b></div>
+              </div>
+            </div>
+            <p class="verdict-line" id="rVerdict">-</p>
+          </div>
+          <div class="ins-block">
+            <div class="ins-h">Dampak faktor valuasi</div>
+            <div class="factor-list" id="rFactors"></div>
+          </div>
+          <div class="ins-block">
+            <div class="ins-h">Wawasan</div>
+            <p class="ins-text" id="rInsight">-</p>
+          </div>
         </div>
         <div class="card cond-card">
           <div class="c-label">Ringkasan Kondisi Kendaraan</div>
           <div class="cond-list" id="rCond"></div>
+        </div>
+        <div class="card history-card">
+          <div class="c-label">Riwayat Sesi</div>
+          <div class="history-list" id="rHistory"></div>
         </div>
       </div>
 
@@ -602,7 +914,8 @@
         <div>
           <h4>Navigasi</h4>
           <a href="#home" data-nav="home">Beranda</a>
-          <a href="#predict" data-nav="predict">Prediksi Harga</a>
+          <a href="#wawasan-pasar" data-jump="wawasan-pasar">Dashboard Pasar</a>
+          <a href="#predict" data-nav="predict">Form Lengkap</a>
           <a href="#how" data-nav="how">Cara Kerja</a>
         </div>
         <div>
@@ -623,6 +936,6 @@
     <div class="an-box"><div class="ring"></div><b>Menganalisis mobilmu...</b><span>Menghitung estimasi harga pasar</span></div>
   </div>
 
-  <script src="main.js"></script>
+  <script src="main.js?v=3.1"></script>
 </body>
 </html>

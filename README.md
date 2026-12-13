@@ -1,26 +1,38 @@
-# AIRIRA Web — Prediksi Harga Mobil Bekas
+# AIRIRA Web: Prediksi Harga Mobil Bekas
 
 AIRIRA adalah aplikasi web untuk memperkirakan harga mobil bekas. Pengguna mengisi informasi kendaraan dan harga beli; aplikasi lalu menampilkan prediksi dari tiga model machine learning, rentang harga, serta perkiraan untung atau rugi terhadap harga beli.
 
-> **Catatan penting:** model saat ini dilatih menggunakan data listing Craigslist Amerika Serikat. Harga Rupiah hanya hasil konversi dari USD dengan kurs tetap Rp16.000 per USD, sehingga belum tervalidasi sebagai harga pasar mobil di Indonesia.
+> **Catatan penting:** model dilatih menggunakan data listing Amerika Serikat (Craigslist dan dealer Illinois). Harga Rupiah adalah hasil konversi dari USD dengan kurs tetap Rp 16.000 per USD sebagai pendekatan lokalisasi akademik. Dari 609 iklan Carsome (sekitar 2023), hanya 68 (11,17%) yang modelnya ada di data latih AS. Pada 68 iklan yang dapat diuji, XGBoost cenderung memperkirakan lebih tinggi dari harga iklan (median rasio 1,22 sampai 1,31).
 
 ## Model yang Digunakan
 
 Aplikasi membandingkan tiga model regresi:
 
-1. **CatBoost** — menangani fitur kategori secara langsung.
-2. **XGBoost** — menggunakan fitur kategori yang diubah menjadi angka.
-3. **LightGBM** — menggunakan encoding kategori yang sama dengan XGBoost.
+1. **CatBoost**: menangani fitur kategori secara langsung.
+2. **XGBoost**: menggunakan fitur kategori yang diubah menjadi angka.
+3. **LightGBM**: menggunakan encoding kategori yang sama dengan XGBoost.
 
-Harga konsensus adalah **median** dari ketiga prediksi. Batas bawah dan atas adalah prediksi terkecil dan terbesar. Rentang ini menunjukkan perbedaan prediksi antar-model, **bukan** interval kepastian statistik CatBoost q10–q90.
+Harga konsensus memakai estimasi model dan **interval kuantil nominal 80% (`q10`–`q90`)** dari CatBoost Big Data (mencakup sekitar **8 dari 10 mobil sejenis**, dengan cakupan empiris 79,87%). Perbandingan tiga model (`CatBoost`, `XGBoost`, `LightGBM`) digunakan sebagai penanda tingkat kesepakatan antar-model ("perkiraan kurang pasti" bila selisih antar-model melebar), bukan sebagai interval ketidakpastian statistik.
 
-Benchmark pada data uji menghasilkan:
+Benchmark pada *sacred test set* (split 3-partisi berbasis grup VIN tanpa kebocoran data) menghasilkan:
 
-| Model | MAE (USD) | R² |
-|---|---:|---:|
-| CatBoost | 3,526.36 | 0.7821 |
-| XGBoost | 3,673.72 | 0.7699 |
-| LightGBM | 3,765.04 | 0.7617 |
+**1. Model Spesialis Craigslist (202.493 baris bersih, 13 fitur, 40.308 unit uji):**
+
+| Model | MAE (USD) | RMSE (USD) | MedAE (USD) | R² | Adj. R² | MdAPE | sMAPE | RMSLE | Within ±20% | P95 Error |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| XGBoost | 2,834.56 | 4,905.43 | 1,657.09 | 0.8564 | 0.8561 | 14.59% | 21.67% | 0.3774 | 62.96% | 9,364.61 |
+| CatBoost | 2,841.87 | 4,947.05 | 1,651.33 | 0.8539 | 0.8539 | 14.63% | 21.68% | 0.3805 | 62.71% | 9,282.98 |
+| LightGBM | 2,854.46 | 4,936.41 | 1,672.58 | 0.8546 | 0.8543 | 14.74% | 21.75% | 0.3803 | 62.51% | 9,420.62 |
+
+**2. Model Big Data Skala Penuh (1.051.451 baris bersih dari 6,12 juta baris mentah, 211.161 unit uji):**
+
+| Model | MAE (USD) | RMSE (USD) | MedAE (USD) | R² | Adj. R² | MdAPE | RMSLE | Within ±20% |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| XGBoost | 2,480.62 | 3,806.91 | 1,664.62 | 0.9003 | 0.9002 | 10.56% | 0.2373 | 76.42% |
+| LightGBM | 2,492.20 | 3,808.88 | 1,681.38 | 0.9002 | 0.9001 | 10.65% | 0.2419 | 76.19% |
+| CatBoost | 2,600.30 | 3,983.87 | 1,748.19 | 0.8908 | 0.8908 | 11.10% | 0.2471 | 74.78% |
+
+Ringkasan lengkap seluruh metrik tersimpan pada [hasil_evaluasi_3model_lengkap.json](./Semua-Project/used-car-price-prediction-bigdata/runs/hasil_evaluasi_3model_lengkap.json), [hasil_evaluasi_bigdata_3model.json](./Semua-Project/used-car-price-prediction-bigdata/runs/hasil_evaluasi_bigdata_3model.json), dan [benchmark_semua_model.json](./Semua-Project/used-car-price-prediction-bigdata/runs/benchmark_semua_model.json).
 
 ## Menjalankan Aplikasi di Windows
 
@@ -80,11 +92,13 @@ Karena data berasal dari listing Amerika Serikat, hasil prediksi sebaiknya dipak
 
 ## Berkas Utama
 
-- `index.html` — halaman dan formulir web.
-- `style.css` — tampilan serta tata letak responsif.
-- `main.js` — navigasi halaman, validasi formulir, dan tampilan hasil.
-- `server.py` — API Flask dan penghubung ke model.
-- `Semua-Project\used-car-price-prediction-bigdata\script\tahap5_prediksi.py` — pemuatan model dan prediksi.
-- `Semua-Project\used-car-price-prediction-bigdata\script\tahap3_training_3model.py` — pelatihan CatBoost, XGBoost, dan LightGBM.
+- `index.html`: halaman beranda, section cerita `#wawasan-pasar`, dan formulir web.
+- `style.css`: tampilan serta tata letak responsif.
+- `main.js`: navigasi halaman, logika `#wawasan-pasar`, validasi formulir, dan grafik Chart.js.
+- `server.py`: API Flask, redirect `/dashboard` -> `/#wawasan-pasar`, dan penghubung ke model.
+- `Semua-Project\used-car-price-prediction-bigdata\script\tahap5_prediksi.py`: pemuatan model dan prediksi.
+- `Semua-Project\used-car-price-prediction-bigdata\script\tahap6_agregat.py`: pra-agregasi DuckDB dan contoh bawaan `#wawasan-pasar`.
+- `Semua-Project\used-car-price-prediction-bigdata\script\tahap7_uji_silang_indonesia.py`: uji eksploratif lintas pasar (Carsome Indonesia).
+- `Semua-Project\used-car-price-prediction-bigdata\script\tahap3_training_3model.py`: pelatihan CatBoost, XGBoost, dan LightGBM.
 
 Dokumentasi pipeline machine learning lebih lengkap tersedia di [README proyek model](./Semua-Project/used-car-price-prediction-bigdata/README.md).

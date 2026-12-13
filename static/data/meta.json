@@ -1,0 +1,15 @@
+{
+  "dataset_version": "bigdata_clean_v3",
+  "total_rows": 1051451,
+  "n_craigslist": 202493,
+  "n_illinois": 848958,
+  "min_year": 1990,
+  "snapshot_year": 2022,
+  "median_price_usd": 16929.0,
+  "median_odo_miles": 57232.0,
+  "usd_to_idr": 16000,
+  "mile_to_km": 1.60934,
+  "coverage_80_pct": 79.87,
+  "within_20_pct": 74.78,
+  "xgb_within_20_pct": 76.42
+}

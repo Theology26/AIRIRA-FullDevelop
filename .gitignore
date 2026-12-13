@@ -1,0 +1,11 @@
+# Byte-compiled / optimized
+__pycache__/
+*.py[cod]
+
+# Log pelatihan CatBoost (dibuat otomatis saat training)
+catboost_info/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
