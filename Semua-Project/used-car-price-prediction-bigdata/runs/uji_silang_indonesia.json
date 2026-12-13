@@ -1,0 +1,372 @@
+{
+  "parameter": {
+    "usd_to_idr": 16000,
+    "mile_to_km": 1.60934,
+    "snapshot_lokal": 2023,
+    "snapshot_lokal_catatan": "asumsi, belum diverifikasi",
+    "tahun_referensi_model": 2026,
+    "tanggal_eksekusi": "2026-12-04T17:16:05",
+    "min_count_vocab_fit": 30,
+    "min_count_merek": 20,
+    "konsensus_definisi": "median(CatBoost, XGBoost, LightGBM) varian Big Data"
+  },
+  "cakupan_pemetaan": {
+    "total_baris_csv": 609,
+    "baris_gagal_parse": 0,
+    "baris_valid": 609,
+    "baris_terpetakan": 68,
+    "persentase_terpetakan": 11.17,
+    "brand_model_terpetakan": [
+      {
+        "brand_model": "honda_hr-v",
+        "jumlah": 29
+      },
+      {
+        "brand_model": "toyota_yaris",
+        "jumlah": 10
+      },
+      {
+        "brand_model": "mazda_cx-5",
+        "jumlah": 6
+      },
+      {
+        "brand_model": "suzuki_sx4",
+        "jumlah": 6
+      },
+      {
+        "brand_model": "honda_cr-v",
+        "jumlah": 5
+      },
+      {
+        "brand_model": "mitsubishi_outlander sport",
+        "jumlah": 4
+      },
+      {
+        "brand_model": "mazda_cx-3",
+        "jumlah": 2
+      },
+      {
+        "brand_model": "mitsubishi_eclipse cross",
+        "jumlah": 1
+      },
+      {
+        "brand_model": "hyundai_santa fe",
+        "jumlah": 1
+      },
+      {
+        "brand_model": "chevrolet_spark",
+        "jumlah": 1
+      },
+      {
+        "brand_model": "ford_ecosport",
+        "jumlah": 1
+      },
+      {
+        "brand_model": "honda_civic",
+        "jumlah": 1
+      },
+      {
+        "brand_model": "nissan_juke",
+        "jumlah": 1
+      }
+    ]
+  },
+  "metrik_keseluruhan": {
+    "varian_a": {
+      "label": "Varian A (apa adanya)",
+      "pergeseran_tahun": 0,
+      "CatBoost": {
+        "n": 68,
+        "median_rasio": 2.3021,
+        "bias_rata_rata_rp": 258047606.0,
+        "mdape_pct": 130.21,
+        "within_20_pct": 1.47,
+        "cakupan_q10_q90_pct": 10.29
+      },
+      "XGBoost": {
+        "n": 68,
+        "median_rasio": 1.3106,
+        "bias_rata_rata_rp": 63982236.0,
+        "mdape_pct": 31.21,
+        "within_20_pct": 36.76
+      },
+      "Konsensus": {
+        "n": 68,
+        "median_rasio": 1.3569,
+        "bias_rata_rata_rp": 74358208.0,
+        "mdape_pct": 35.69,
+        "within_20_pct": 33.82
+      }
+    },
+    "varian_b": {
+      "label": "Varian B (disesuaikan snapshot)",
+      "pergeseran_tahun": 3,
+      "CatBoost": {
+        "n": 68,
+        "median_rasio": 1.9018,
+        "bias_rata_rata_rp": 212593972.0,
+        "mdape_pct": 90.18,
+        "within_20_pct": 19.12,
+        "cakupan_q10_q90_pct": 14.71
+      },
+      "XGBoost": {
+        "n": 68,
+        "median_rasio": 1.221,
+        "bias_rata_rata_rp": 30607169.0,
+        "mdape_pct": 41.83,
+        "within_20_pct": 25.0
+      },
+      "Konsensus": {
+        "n": 68,
+        "median_rasio": 1.3664,
+        "bias_rata_rata_rp": 69821653.0,
+        "mdape_pct": 38.74,
+        "within_20_pct": 26.47
+      }
+    }
+  },
+  "metrik_per_merek": {
+    "varian_a": {
+      "honda": {
+        "CatBoost": {
+          "n": 35,
+          "median_rasio": 2.4049,
+          "bias_rata_rata_rp": 314006089.0,
+          "mdape_pct": 140.49,
+          "within_20_pct": 0.0,
+          "cakupan_q10_q90_pct": 8.57
+        },
+        "XGBoost": {
+          "n": 35,
+          "median_rasio": 1.4301,
+          "bias_rata_rata_rp": 96943754.0,
+          "mdape_pct": 43.01,
+          "within_20_pct": 14.29
+        },
+        "Konsensus": {
+          "n": 35,
+          "median_rasio": 1.4301,
+          "bias_rata_rata_rp": 99857861.0,
+          "mdape_pct": 43.01,
+          "within_20_pct": 11.43
+        }
+      }
+    },
+    "varian_b": {
+      "honda": {
+        "CatBoost": {
+          "n": 35,
+          "median_rasio": 2.3611,
+          "bias_rata_rata_rp": 300269297.0,
+          "mdape_pct": 136.11,
+          "within_20_pct": 0.0,
+          "cakupan_q10_q90_pct": 0.0
+        },
+        "XGBoost": {
+          "n": 35,
+          "median_rasio": 1.3924,
+          "bias_rata_rata_rp": 85485893.0,
+          "mdape_pct": 39.24,
+          "within_20_pct": 28.57
+        },
+        "Konsensus": {
+          "n": 35,
+          "median_rasio": 1.4975,
+          "bias_rata_rata_rp": 115124976.0,
+          "mdape_pct": 49.75,
+          "within_20_pct": 11.43
+        }
+      }
+    }
+  },
+  "brand_model_terbuang": [
+    {
+      "brand_model": "honda_brio",
+      "jumlah": 69
+    },
+    {
+      "brand_model": "mitsubishi_xpander",
+      "jumlah": 52
+    },
+    {
+      "brand_model": "daihatsu_ayla",
+      "jumlah": 36
+    },
+    {
+      "brand_model": "toyota_kijang",
+      "jumlah": 34
+    },
+    {
+      "brand_model": "toyota_agya",
+      "jumlah": 32
+    },
+    {
+      "brand_model": "toyota_avanza",
+      "jumlah": 25
+    },
+    {
+      "brand_model": "toyota_rush",
+      "jumlah": 24
+    },
+    {
+      "brand_model": "toyota_calya",
+      "jumlah": 22
+    },
+    {
+      "brand_model": "honda_mobilio",
+      "jumlah": 21
+    },
+    {
+      "brand_model": "suzuki_ertiga",
+      "jumlah": 21
+    },
+    {
+      "brand_model": "daihatsu_terios",
+      "jumlah": 16
+    },
+    {
+      "brand_model": "suzuki_ignis",
+      "jumlah": 14
+    },
+    {
+      "brand_model": "wuling_almaz",
+      "jumlah": 13
+    },
+    {
+      "brand_model": "toyota_sienta",
+      "jumlah": 11
+    },
+    {
+      "brand_model": "daihatsu_sigra",
+      "jumlah": 11
+    },
+    {
+      "brand_model": "nissan_grand",
+      "jumlah": 10
+    },
+    {
+      "brand_model": "daihatsu_xenia",
+      "jumlah": 10
+    },
+    {
+      "brand_model": "honda_br-v",
+      "jumlah": 10
+    },
+    {
+      "brand_model": "nissan_x-trail",
+      "jumlah": 7
+    },
+    {
+      "brand_model": "toyota_fortuner",
+      "jumlah": 7
+    },
+    {
+      "brand_model": "honda_city",
+      "jumlah": 7
+    },
+    {
+      "brand_model": "suzuki_xl7",
+      "jumlah": 7
+    },
+    {
+      "brand_model": "nissan_march",
+      "jumlah": 7
+    },
+    {
+      "brand_model": "wuling_confero",
+      "jumlah": 6
+    },
+    {
+      "brand_model": "nissan_livina",
+      "jumlah": 6
+    },
+    {
+      "brand_model": "suzuki_baleno",
+      "jumlah": 6
+    },
+    {
+      "brand_model": "daihatsu_rocky",
+      "jumlah": 6
+    },
+    {
+      "brand_model": "toyota_raize",
+      "jumlah": 6
+    },
+    {
+      "brand_model": "wuling_cortez",
+      "jumlah": 5
+    },
+    {
+      "brand_model": "mitsubishi_pajero",
+      "jumlah": 5
+    },
+    {
+      "brand_model": "mazda_gt",
+      "jumlah": 5
+    },
+    {
+      "brand_model": "mazda_r",
+      "jumlah": 5
+    },
+    {
+      "brand_model": "suzuki_carry",
+      "jumlah": 5
+    },
+    {
+      "brand_model": "daihatsu_sirion",
+      "jumlah": 3
+    },
+    {
+      "brand_model": "datsun_go+",
+      "jumlah": 2
+    },
+    {
+      "brand_model": "nissan_serena",
+      "jumlah": 2
+    },
+    {
+      "brand_model": "suzuki_karimun",
+      "jumlah": 2
+    },
+    {
+      "brand_model": "honda_freed",
+      "jumlah": 2
+    },
+    {
+      "brand_model": "hyundai_creta",
+      "jumlah": 1
+    },
+    {
+      "brand_model": "mazda_biante",
+      "jumlah": 1
+    },
+    {
+      "brand_model": "suzuki_s-presso",
+      "jumlah": 1
+    },
+    {
+      "brand_model": "datsun_go",
+      "jumlah": 1
+    },
+    {
+      "brand_model": "honda_jazz",
+      "jumlah": 1
+    },
+    {
+      "brand_model": "datsun_cross",
+      "jumlah": 1
+    },
+    {
+      "brand_model": "mitsubishi_colt",
+      "jumlah": 1
+    },
+    {
+      "brand_model": "bmw_20i",
+      "jumlah": 1
+    },
+    {
+      "brand_model": "hyundai_stargazer",
+      "jumlah": 1
+    }
+  ]
+}

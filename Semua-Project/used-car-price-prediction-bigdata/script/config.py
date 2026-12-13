@@ -7,6 +7,7 @@ AKAR = Path(__file__).resolve().parent.parent
 # Jalur subfolder utama
 SCRIPT_DIR = AKAR / "script"
 DATASET_DIR = AKAR / "dataset"
+HASIL_DIR = DATASET_DIR
 MODEL_DIR = AKAR / "model"
 MODEL_CL_DIR = MODEL_DIR / "model_craigslist"
 MODEL_BD_DIR = MODEL_DIR / "model_bigdata"
@@ -14,10 +15,12 @@ FIGUR_DIR = AKAR / "figur"
 DOCS_DIR = AKAR / "docs"
 RUNS_DIR = AKAR / "runs"
 
-# Jalur dataset bersih
-DATA_CRAIGSLIST = DATASET_DIR / "craigslist_final_v2.parquet"
+# Jalur dataset bersih (v3: hasil revisi pembersihan anomali harga, tahun, dan odometer)
+DATA_CRAIGSLIST_V2 = DATASET_DIR / "craigslist_final_v2.parquet"
+DATA_BIGDATA_V2 = DATASET_DIR / "bigdata_1juta.parquet"
+DATA_CRAIGSLIST = DATASET_DIR / "craigslist_clean_v3.parquet"
 DATA_ILLINOIS = DATASET_DIR / "cis_clean_v2.parquet"
-DATA_BIGDATA = DATASET_DIR / "bigdata_1juta.parquet"
+DATA_BIGDATA = DATASET_DIR / "bigdata_clean_v3.parquet"
 
 # Jalur data mentah asli di root workspace (jika ingin ETL ulang dari nol)
 AKAR_ROOT = AKAR.parent

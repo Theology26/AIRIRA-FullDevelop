@@ -1,153 +1,135 @@
-# Prediksi Harga Tawar Mobil Bekas Berbasis Gradient Boosting dengan Rentang Harga Terkalibrasi
+# Prediksi Harga Tawar Mobil Bekas Berbasis Gradient Boosting dengan Evaluasi Multi-Metrik dan Skala Big Data
 
 **Mata kuliah:** COMP6678004 Big Data Analytics for Business, BINUS, 2026/2027
 **Tim Peneliti:** Ferro, Ruvy, Irving, Theo
-**Tanggal:** 22 November 2026
-**Status Dokumen:** Laporan Akhir Ilmiah Terverifikasi (Sumber Angka: `runs/` dan `hasil_pipeline/`)
+**Tanggal Pembaruan:** 4 Desember 2026
+**Status Dokumen:** Laporan Akhir Ilmiah Terverifikasi (Sumber Angka: `runs/` dan `model/`)
 
 ---
 
 ## Abstrak
 
-Penetapan harga mobil bekas kerap diwarnai asimetri informasi antara penjual dan pembeli perorangan. Penelitian ini mengembangkan model regresi harga tawar (asking price) mobil bekas menggunakan algoritma CatBoost yang dilengkapi estimasi rentang harga 90% berbasis regresi kuantil. Dataset Craigslist Amerika Serikat dibersihkan melalui penyaringan kondisi, batas outlier harga, serta deduplikasi nomor VIN, menghasilkan 222.838 baris data berkualitas tinggi. Evaluasi validasi silang 5-fold GroupKFold berbasis nomor VIN membuktikan CatBoost mengungguli LightGBM, XGBoost, dan Random Forest dengan CV RMSE 6.186,10 USD pada anggaran tuning setara. Pada data uji independen yang hanya dievaluasi satu kali (44.565 baris), CatBoost mencatatkan MAE 3.490,61 USD (95% CI: [3.446,50; 3.534,80]), RMSE 6.108,96 USD, dan R² 0,7846, memangkas error baseline dummy sebesar 64,6%. Interval kuantil 90% (q10 sampai q90) menghasilkan cakupan empiris 80,25% dengan lebar rata-rata 29.890,99 USD. Validasi eksternal pada 850.080 listing dealer Illinois menghasilkan MAE 6.625,87 USD dan R² 0,4054 pada subset jarak tempuh valid. Model ini memprediksi harga tawar pasar Amerika Serikat dan memerlukan data transaksi lokal sebelum diterapkan di Indonesia.
+Penetapan harga mobil bekas kerap diwarnai asimetri informasi antara penjual dan pembeli. Penelitian ini membangun pipeline pembelajaran mesin skala Big Data untuk memprediksi harga tawar (asking price) mobil bekas sekaligus mengestimasi interval harga nominal 80% (`q10` sampai `q90`, mencakup sekitar 8 dari 10 mobil sejenis). Data mentah berjumlah 6.121.895 baris dari Craigslist Amerika Serikat (426.880 baris) dan CIS Automotive Dealer Illinois (5.695.015 baris) diproses menggunakan DuckDB dan Apache Parquet, menghasilkan dua tingkat dataset bersih v3: Craigslist Spesialis (202.493 baris, 13 fitur) dan Big Data Gabungan (1.051.451 baris, 10 fitur bersama plus indikator nilai kosong). Seluruh pemisahan data dikunci ke dalam tiga partisi terisolasi berbasis nomor VIN (`Train Fit`, `Validation`, dan `Sacred Test`) dengan irisan grup tepat sama dengan nol. Pengujian membandingkan tiga arsitektur utama (CatBoost, XGBoost CUDA, dan LightGBM) terhadap Random Forest serta Baseline Median menggunakan metrik lengkap di luar $R^2$ dan MAE, mencakup RMSE, MedAE, Adjusted $R^2$, MAPE, MdAPE, sMAPE, RMSLE, akurasi toleransi `±15%` dan `±20%`, P95 Error, dan Mean Bias Error (MBE). Pada data uji Craigslist (40.308 unit), ketiga model utama mencapai performa berdekatan: XGBoost meraih MAE 2.834,56 USD ($R^2 = 0,8564$, MdAPE 14,59%), LightGBM meraih MAE 2.854,46 USD ($R^2 = 0,8546$), sedangkan CatBoost (`depth=10`) mencatat MedAE terendah sebesar 1.651,33 USD, P95 Error terendah 9.282,98 USD, bias terkecil (+35,85 USD), MAE 2.841,87 USD, $R^2 = 0,8539$, serta cakupan rentang kuantil 77,85%. Pada skala Big Data (211.161 unit uji dari 1.051.451 baris), ekspansi volume mendorong akurasi melampaui batas Craigslist: XGBoost mencapai $R^2 = 0,9003$ (MAE 2.480,62 USD, MdAPE 10,56%, Within ±20% sebesar 76,42%), LightGBM mencapai $R^2 = 0,9002$ (MAE 2.492,20 USD), dan CatBoost mencapai $R^2 = 0,8908$ (MAE 2.600,30 USD, cakupan kuantil 79,87%). Sistem juga terintegrasi ke aplikasi web Flask (`AIRIRA-Web`) dengan dukungan pilihan silinder standar Indonesia dan daftar merek global.
 
 ---
 
 ## 1. Pendahuluan
 
 ### 1.1 Latar Belakang
-Nilai pasar mobil bekas dipengaruhi oleh interaksi banyak faktor: merek, model spesifik, usia kendaraan, akumulasi jarak tempuh (odometer), transmisi, jenis bahan bakar, hingga kondisi fisik eksterior. Sebagian besar platform jual beli hanya menyajikan harga rekomendasi dalam bentuk angka tunggal (point prediction). Format tersebut mengabaikan ketidakpastian inheren akibat perbedaan perawatan dan riwayat pemakaian kendaraan. Pembeli perorangan kesulitan mengidentifikasi apakah suatu tawaran tergolong wajar, sementara penjual kerap mematok harga di luar dinamika pasar.
+Nilai pasar mobil bekas dipengaruhi interaksi banyak faktor: pabrikan, model spesifik, tahun perakitan, jarak tempuh (odometer), transmisi, bahan bakar, konfigurasi silinder, penggerak roda, tipe bodi, serta riwayat dokumen. Platform jual beli umumnya hanya menampilkan satu angka estimasi tanpa menunjukkan sebaran error maupun rentang ketidakpastian kondisi kendaraan. Di sisi pemodelan, evaluasi yang hanya bergantung pada $R^2$ dan MAE sering menutupi ketimpangan error persentase pada mobil berharga terjangkau maupun kesalahan ekor (tail error) pada kendaraan berharga tinggi.
 
 ### 1.2 Rumusan Masalah
-1. Seberapa akurat model gradient boosting memprediksi harga tawar mobil bekas jika dibandingkan dengan baseline sederhana median segmen?
-2. Seberapa informatif rentang kuantil 90% yang dihasilkan model, dan apakah cakupan empirisnya mendekati target nominal pada data uji independen?
-3. Bagaimana kemampuan generalisasi model saat diuji tanpa pelatihan ulang pada dataset eksternal dealer lintas wilayah?
+1. Bagaimana performa ketiga arsitektur gradient boosting (CatBoost, XGBoost, LightGBM) ketika diuji secara adil menggunakan split 3-partisi berbasis VIN dan rekayasa fitur bebas kebocoran?
+2. Bagaimana gambaran akurasi model jika dievaluasi memakai metrik persentase (MAPE, MdAPE, sMAPE), metrik logaritmik (RMSLE), metrik tahan outlier (MedAE), dan akurasi bisnis (`Within ±15%` dan `±20%`)?
+3. Seberapa besar peningkatan daya prediksi ketika pelatihan diskalakan dari 202.493 baris Craigslist menjadi 1.051.451 baris dataset Big Data gabungan?
 
 ### 1.3 Relevansi dengan Pembangunan Berkelanjutan (SDG)
-Optimalisasi pasar mobil bekas mendukung Tujuan Pembangunan Berkelanjutan (SDG) Nomor 12, yaitu Konsumsi dan Produksi yang Bertanggung Jawab. Efisiensi valuasi mobil bekas memperpanjang siklus hidup kendaraan yang masih layak pakai, mengurangi laju pembuangan unit otomotif, serta menekan emisi karbon dari manufaktur kendaraan baru.
+Penilaian harga yang transparan mendukung SDG Nomor 12 (Konsumsi dan Produksi yang Bertanggung Jawab) dengan memperpanjang masa pakai kendaraan bekas layak jalan dan membantu pembeli serta penjual bertransaksi berdasarkan data empiris.
 
 ### 1.4 Batasan Ruang Lingkup
-- Target pemodelan adalah harga tawar (asking price) dari iklan listing, bukan harga akhir setelah negosiasi tunai.
-- Data bersumber dari listing Amerika Serikat (Craigslist 2021). Pola depresiasi tidak dapat digeneralisasi langsung ke pasar otomotif Indonesia tanpa penyesuaian data lokal.
+- Target pemodelan adalah harga tawar (asking price) dari iklan listing, bukan harga transaksi akhir setelah negosiasi.
+- Data berasal dari listing Amerika Serikat (Craigslist dan CIS Automotive Illinois). Konversi Rupiah pada antarmuka web (Rp 16.000/USD) berfungsi sebagai alat bantu simulasi dan memerlukan pelatihan ulang pada dataset Indonesia sebelum digunakan sebagai acuan transaksi domestik.
 
 ---
 
 ## 2. Tinjauan Pustaka
 
-Penelitian ini memadukan literatur valuasi kendaraan, perbandingan algoritma ensemble, dan kuantifikasi ketidakpastian:
-
-| No | Penulis & Tahun | Metode | Data | Metrik | Relevansi Terhadap Proyek |
-|---|---|---|---|---|---|
-| 1 | Prokhorenkova dkk. (2018) | CatBoost Regressor | Repositori tabular NeurIPS | RMSE, Logloss | Dasar penanganan fitur kategorikal berkardinalitas tinggi tanpa target leakage |
-| 2 | Chen & Guestrin (2016) | XGBoost | Benchmark Kaggle | RMSE, AUC | Rujukan pembanding gradient boosting pohon keputusan |
-| 3 | Ke dkk. (2017) | LightGBM | Dataset benchmark UCI | Waktu latih, RMSE | Rujukan pembanding komputasi boosting berbasis histogram |
-| 4 | Breiman (2001) | Random Forest | Dataset tabular klasik | Out-of-bag error | Baseline pembanding arsitektur bagging ensemble |
-| 5 | Koenker & Bassett (1978) | Quantile Regression | Ekonometrika | Pinball loss | Landasan teoritis pemodelan kuantil bersyarat q10 dan q90 |
-| 6 | Romano, Patterson, & Candès (2019) | Conformalized Quantile Regression | Uji statistik sintetis & riil | Empirical coverage | Protokol kalibrasi bebas distribusi untuk jaminan cakupan interval |
-| 7 | Angelopoulos & Bates (2021) | Split Conformal Prediction | Tutorial uncertainty | Interval width | Prosedur formal pemisahan kalibrasi set dari data latih |
-| 8 | Gegic dkk. (2019) | Ensambel ML harga mobil | Data listing Bosnia (15k) | MAE, R² | Bukti empiris keunggulan ensemble pohon atas regresi linier |
-| 9 | Pudaruth (2014) | K-NN & Naive Bayes harga mobil | Data Mauritius | MAPE | Pembanding metode non-parametrik klasik |
-| 10 | Noor & Jan (2017) | Regresi Multivariat | Listing kendaraan bekas | RMSE | Dokumentasi efek non-linear odometer dan tahun |
-| 11 | Samruddhi & Kumar (2020) | K-Means & Random Forest | Data listing India | Akurasi (%) | Analisis segmentasi merek sebelum estimasi harga |
-| 12 | Lessmann dkk. (2015) | Pemilihan model kredit/finansial | Studi komparatif | Brier score, AUC | Panduan alokasi anggaran tuning yang setara (equal budget) |
-| 13 | Hastie, Tibshirani, & Friedman (2009) | Elements of Statistical Learning | Buku ajar | EPE, Bias-Variance | Prinsip isolasi total test set dan validasi silang berbasis grup |
-| 14 | Vovk, Gammerman, & Shafer (2005) | Algorithmic Learning in a Random World | Monograf statistik | Validity, Efficiency | Teori dasar jaminan validitas uji tanpa asumsi distribusi |
-| 15 | Lei dkk. (2018) | Distribution-Free Predictive Inference | JASA Paper | Lebar interval | Dasar penggunaan split sample residual pada data tabular besar |
+| No | Penulis & Tahun | Metode | Fokus Kajian | Relevansi Terhadap Proyek |
+|---|---|---|---|---|
+| 1 | Prokhorenkova dkk. (2018) | CatBoost Regressor | Ordered target statistics | Penanganan fitur kategorikal berkardinalitas tinggi tanpa target leakage |
+| 2 | Chen & Guestrin (2016) | XGBoost | Histogram gradient boosting | Pembanding utama dengan akselerasi CUDA pada fitur hasil target encoding |
+| 3 | Ke dkk. (2017) | LightGBM | Leaf-wise histogram boosting | Pembanding berkecepatan tinggi dengan kompleksitas daun terukur |
+| 4 | Breiman (2001) | Random Forest | Bagging ensemble | Pembanding non-boosting pada matriks fitur yang sama |
+| 5 | Koenker & Bassett (1978) | Quantile Regression | Pinball loss | Landasan pembentukan batas bawah (`q10`) dan batas atas (`q90`) |
+| 6 | Romano, Patterson, & Candès (2019) | Conformalized Quantile Regression | Cakupan interval empiris | Protokol validasi cakupan interval ketidakpastian pada set terpisah |
+| 7 | Hastie, Tibshirani, & Friedman (2009) | Statistical Learning | Isolasi validasi & test set | Dasar pemisahan 3 partisi (`Fit`, `Val`, `Test`) bebas kebocoran |
 
 ---
 
-## 3. Data dan Pra-Pemrosesan
+## 3. Data, Pembersihan v3, dan Pemisahan Partisi
 
-| Karakteristik | Craigslist (Dataset Utama) | CIS Automotive (Validasi Eksternal) |
+### 3.1 Sumber dan Pembersihan Dataset
+| Karakteristik | Craigslist Spesialis (v3) | Big Data Gabungan (v3) |
 |---|---|---|
-| Peran | Pelatihan, kalibrasi, pengujian final | Pengujian generalisasi eksternal |
-| Sumber | Kaggle (Austin Reese) | Kaggle (Data dealer Illinois 2018-2020) |
-| Lisensi | Public Domain (CC0) | Open Data / ODbL |
-| Jumlah Baris Awal | 426.880 | 5.695.015 |
-| Jumlah Baris Bersih | 222.838 | 850.080 |
+| Berkas Parquet | `dataset/craigslist_clean_v3.parquet` | `dataset/bigdata_clean_v3.parquet` |
+| Sumber Mentah | `vehicles.csv` (426.880 baris) | Craigslist + `CIS_Automotive_Kaggle_Sample.csv` (6.121.895 baris total) |
+| Aturan Filter v3 | Harga `$1.000-$95.000`, tahun `1990-2026`, odometer `100-500.000` mil, non-new/salvage, dedup VIN | Skema harmonisasi 10 fitur + `odometer_missing`, tanpa imputasi median pra-split |
+| Jumlah Baris Bersih | **202.493 baris** | **1.051.451 baris** (202.493 Craigslist + 848.958 Illinois) |
 
-### 3.1 Rantai Pembersihan Data Craigslist
-Pembersihan data mentah dilakukan secara berurutan dan tercatat pada file log pipeline:
-1. Data mentah dibaca lengkap: 426.880 baris.
-2. Penyaringan kondisi baru (1.305 baris) dan rusak parah/salvage (601 baris), menyisakan 424.974 baris. Kolom nilai kosong pada kondisi dikelompokkan ke kategori missing.
-3. Pemangkasan harga anomali di bawah 100 USD membuang 35.976 baris.
-4. Pemangkasan harga batas atas persentil ke-99,9 pasca-kondisi (119.991,11 USD) membuang 425 baris, menyisakan 388.573 baris.
-5. Deduplikasi cabang VIN (kombinasi nomor VIN, harga, dan odometer): membuang 130.703 baris duplikat dari 239.430 baris ber-VIN.
-6. Deduplikasi cabang tanpa VIN (kombinasi produsen, model, tahun, odometer, dan harga): membuang 34.818 baris duplikat dari 149.143 baris.
-7. Penerapan ambang batas atas train (95.000 USD): membuang 214 baris (171 pada data latih, 43 pada data uji).
-8. Jumlah baris akhir terkunci: 222.838 baris (178.273 baris train, 44.565 baris test).
+Pemangkasan iklan anomali di bawah `$1.000` (seperti iklan uang muka `$100-$500`), tahun salah ketik (`< 1990`), dan odometer ekstrem (`0` atau `> 500.000` mil) mencegah distorsi pada metrik persentase seperti MAPE dan RMSLE.
 
----
+### 3.2 Pemisahan Data 3-Partisi Anti-Kebocoran
+Fungsi `bagi_data_grup` di `script/tahap2_fitur.py` mengelompokkan baris berdasarkan nomor VIN (dengan cadangan `manufacturer_model_year`), lalu membagi data melalui dua tahap `GroupShuffleSplit` (`random_state=42`):
 
-## 4. Metode Penelitian
-
-### 4.1 Konfigurasi Model
-- **CatBoost:** 800 iterasi, learning rate 0,05, kedalaman pohon 10, regulasi L2 = 1, GPU task type.
-- **XGBoost:** 300 pohon, learning rate 0,05, max depth 10, subsample 1,0.
-- **LightGBM:** 800 pohon, num_leaves 63, learning rate 0,05, feature_fraction 1,0.
-- **Random Forest:** 300 pohon, min_samples_leaf 1, max_features 0,5.
-- **Baseline Dummy:** Nilai rata-rata/median target pada data latih.
-
-### 4.2 Model Rentang Harga Kuantil
-Estimasi ketidakpastian dimodelkan menggunakan dua regressor CatBoost terpisah yang dioptimalkan dengan fungsi objektif kuantil: kuantil bawah (q10, alpha=0,10) dan kuantil atas (q90, alpha=0,90). Set kalibrasi terpisah (17.827 baris) digunakan untuk memeriksa cakupan nominal. Deviasi cakupan data kalibrasi (80,57%) berada dalam toleransi 5 poin persentase dari target 80%, sehingga penyesuaian delta ditetapkan sebesar 0 USD.
-
-### 4.3 Protokol Anti-Kebocoran
-- Pengelompokan data dilakukan berbasis nomor VIN (GroupShuffleSplit dan GroupKFold), menjamin irisan VIN antara train dan test sama dengan nol.
-- Transformasi dan pengisian nilai tengah numerik (median tahun = 2012, median odometer = 101.500 mil) hanya dihitung dari data latih.
-- Tidak ada variabel turunan yang melibatkan informasi harga target.
+| Partisi | Craigslist v3 (Baris / Grup) | Big Data v3 (Baris / Grup) | Peran dalam Pipeline |
+|---|---|---|---|
+| **Train Fit** | 138.117 baris (68,21%) / 88.526 grup | 755.921 baris (71,89%) / 704.984 grup | Fitting model, median imputasi, dan target encoding 5-fold |
+| **Validation** | 24.068 baris (11,89%) / 15.623 grup | 84.369 baris (8,02%) / 78.332 grup | *Early stopping* dan seleksi hyperparameter |
+| **Sacred Test** | 40.308 baris (19,91%) / 26.038 grup | 211.161 baris (20,08%) / 195.829 grup | Pengujian akhir satu kali setelah parameter dikunci |
+| **Irisan Grup** | Fit-Val=0, Fit-Test=0, Val-Test=0 | Fit-Val=0, Fit-Test=0, Val-Test=0 | Terverifikasi bebas kebocoran oleh asersi kode |
 
 ---
 
-## 5. Hasil Pengujian
+## 4. Metode Penelitian dan Rekayasa Fitur
 
-### 5.1 Performa pada Test Set Terkunci (Craigslist)
+### 4.1 Rekayasa Fitur dan Penyetaraan Encoding
+- **Fitur Turunan Non-Target:** `vehicle_age` (`2026 - year`), `log_odometer` (`log1p(odometer)`), `miles_per_year` (`odometer / max(vehicle_age, 1)`), dan `brand_model` (`manufacturer_model`).
+- **Preprocessor XGBoost & LightGBM:** Mengganti integer label encoding lama menjadi *5-fold GroupKFold Out-of-Fold Smoothed Target Encoding* (`smooth=20`) dan *Frequency Encoding* untuk `manufacturer`, `model`, dan `brand_model`, digabung *One-Hot Encoding* kategori rendah (total 77 kolom fitur pada Craigslist). Seluruh statistik hanya dihitung dari `Train Fit` dan disimpan ke `preprocessor_artifacts.json`.
+- **Konfigurasi Model Utama (Craigslist v3):**
+  - **CatBoost:** `iterations=2000`, `depth=10`, `learning_rate=0,05`, `l2_leaf_reg=1`, `early_stopping_rounds=100` (berhenti terbaik di iterasi `1997`), ditambah model kuantil `q10` dan `q90`.
+  - **XGBoost (CUDA):** `n_estimators=2500`, `max_depth=10`, `learning_rate=0,03`, `subsample=0,85`, `colsample_bytree=0,75`, `min_child_weight=5`, `reg_lambda=3,0`, `early_stopping_rounds=100` (terbaik di iterasi `1232`).
+  - **LightGBM:** `n_estimators=2500`, `num_leaves=255`, `max_depth=12`, `learning_rate=0,03`, `subsample=0,85`, `colsample_bytree=0,75`, `min_child_samples=25`, `reg_lambda=5,0`, `early_stopping(100)` (terbaik di iterasi `1203`).
 
-| Model | MAE (USD) | RMSE (USD) | R² | Cakupan 90% | Lebar Rentang (USD) |
-|---|---|---|---|---|---|
-| Baseline Median | 9.876,02 | 13.163,88 | 0,0001 | n/a | n/a |
-| Random Forest | 3.635,14 | 6.336,46 | 0,7683 | n/a | n/a |
-| LightGBM | 3.616,02 | 6.207,81 | 0,7776 | n/a | n/a |
-| XGBoost | 3.570,40 | 6.204,57 | 0,7778 | n/a | n/a |
-| **CatBoost (GPU)** | **3.490,61** | **6.108,96** | **0,7846** | **80,25%** | **29.890,99** |
+### 4.2 Metrik Evaluasi Multi-Dimensi
+Modul `script/metrik_evaluasi.py` menghitung 13 metrik regresi (`MAE`, `RMSE`, `MedAE`, `R²`, `Adjusted R²`, `MAPE`, `MdAPE`, `sMAPE`, `RMSLE`, `P95 Abs Error`, `Within ±15%`, `Within ±20%`, `MBE`) serta 4 metrik kuantil (`Cakupan 80%`, `Lebar Rentang`, `Pinball Loss q10`, `Pinball Loss q90`).
 
-Hasil uji bootstrap 1.000 kali resample pada model CatBoost membuktikan presisi metrik:
-- MAE 95% CI: [3.446,50 USD; 3.534,80 USD]
-- RMSE 95% CI: [6.012,30 USD; 6.204,80 USD]
-- Cakupan interval 90% CI: [79,88%; 80,62%]
+---
 
-### 5.2 Hasil Validasi Eksternal (Illinois)
+## 5. Hasil Pengujian Empiris
 
-| Varian Evaluasi | Jumlah Baris | MAE (USD) | RMSE (USD) | R² | Cakupan 90% |
-|---|---|---|---|---|---|
-| Total Listing (Imputasi Odometer) | 850.080 | 7.930,96 | 10.553,28 | 0,1780 | 86,98% |
-| Subset Odometer Non-Nol | 420.022 | 6.625,87 | 8.938,38 | 0,4054 | 87,03% |
+### 5.1 Hasil Benchmark pada Sacred Test Set Craigslist (40.308 baris)
+Sumber: `runs/benchmark_semua_model.json` dan `runs/hasil_evaluasi_3model_lengkap.json`.
+
+| Model | MAE (USD) | RMSE (USD) | MedAE (USD) | $R^2$ | Adj. $R^2$ | MAPE | MdAPE | sMAPE | RMSLE | Within ±20% | P95 Error | MBE |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Baseline Median | 9.287,39 | 13.460,42 | 6.600,00 | -0,0813 | -0,0813 | 96,91% | 55,25% | 63,23% | 0,8513 | 16,16% | 28.600,00 | -3.690,62 |
+| Random Forest | 3.655,54 | 6.524,03 | 1.986,00 | 0,7460 | 0,7455 | 41,37% | 17,38% | 26,95% | 0,4508 | 55,51% | 12.221,23 | -107,28 |
+| **XGBoost (CUDA)** | **2.834,56** | **4.905,43** | 1.657,08 | **0,8564** | **0,8561** | **31,02%** | **14,59%** | **21,67%** | **0,3774** | **62,96%** | 9.364,61 | +164,33 |
+| **CatBoost (`depth=10`)** | 2.841,87 | 4.947,05 | **1.651,33** | 0,8539 | 0,8539 | 31,05% | 14,63% | 21,68% | 0,3805 | 62,71% | **9.282,98** | **+35,85** |
+| **LightGBM** | 2.854,46 | 4.936,41 | 1.672,58 | 0,8546 | 0,8543 | 31,12% | 14,74% | 21,75% | 0,3803 | 62,51% | 9.420,62 | +190,34 |
+
+Interval kuantil `[q10, q90]` CatBoost Craigslist mencatat cakupan empiris **77,85%** dengan rata-rata lebar rentang **8.978,73 USD** (Pinball Loss `q10` = 638,85 USD, `q90` = 816,92 USD).
+
+### 5.2 Hasil Komparasi 3 Model pada Skala Big Data (211.161 baris uji dari 1.051.451 baris)
+Sumber: `runs/hasil_evaluasi_bigdata_3model.json` dan `model/model_bigdata/metrik_model.json`.
+
+| Model | MAE (USD) | RMSE (USD) | MedAE (USD) | $R^2$ | Adj. $R^2$ | MAPE | MdAPE | sMAPE | RMSLE | Within ±15% | Within ±20% | P95 Error | MBE |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **XGBoost (CUDA)** | **2.480,62** | **3.806,91** | **1.664,62** | **0,9003** | **0,9002** | **17,49%** | **10,56%** | **14,86%** | **0,2373** | **64,74%** | **76,42%** | **7.426,58** | +16,36 |
+| **LightGBM** | 2.492,20 | 3.808,88 | 1.681,38 | 0,9002 | 0,9001 | 17,60% | 10,65% | 14,97% | 0,2419 | 64,41% | 76,19% | 7.450,15 | **+16,19** |
+| **CatBoost** | 2.600,30 | 3.983,87 | 1.748,19 | 0,8908 | 0,8908 | 18,26% | 11,10% | 15,50% | 0,2471 | 62,77% | 74,78% | 7.769,84 | -27,69 |
+
+CatBoost Big Data memangkas MAE sebesar **70,68%** dari Baseline Median (8.867,39 USD) dan menghasilkan interval kuantil `[q10, q90]` dengan cakupan **79,87%** dan lebar rata-rata **8.665,78 USD** (Pinball `q10` = 560,96 USD, `q90` = 685,69 USD).
 
 ---
 
 ## 6. Diskusi
 
-CatBoost membuktikan keunggulannya dengan memangkas MAE dari 9.876,02 USD (baseline) menjadi 3.490,61 USD. Fitur merek dan model yang berjumlah ribuan kategori berhasil diproses secara optimal tanpa overfitting. 
-
-Pada pengujian eksternal Illinois, terjadi degradasi performa (R² 0,4054 pada subset valid). Penurunan ini bukan kegagalan arsitektur, melainkan akibat disparitas ketersediaan fitur: platform dealer Illinois tidak mencatat kondisi fisik, status dokumen kepemilikan, dan ukuran bodi. Pada eksperimen ablasi di mana ketiga fitur tersebut dihilangkan dari data latih, nilai R² Illinois melonjak ke kisaran 0,58 sampai 0,61. Hal ini menegaskan bahwa integritas skema data sangat memengaruhi kemampuan transfer model antar-platform.
-
-Interval kuantil q10 sampai q90 menghasilkan cakupan 80,25% pada data uji, mendekati target nominal 80% (rentang kuantil 10-90). Lebar rata-rata rentang sebesar 29.890,99 USD mencerminkan dispersi harga yang nyata pada segmen mobil mewah dan truk komersial.
+1. **Kesetaraan Rekayasa Fitur:** Setelah XGBoost dan LightGBM dibekali *OOF Target Encoding* dan *One-Hot Encoding*, selisih akurasi ketiga model gradient boosting menyempit di bawah 0,3 poin $R^2$ pada Craigslist. XGBoost memimpin tipis pada MAE (2.834,56 USD) dan RMSE (4.905,43 USD), sementara CatBoost memimpin pada MedAE (1.651,33 USD), P95 Error (9.282,98 USD), serta bias terkecil (+35,85 USD).
+2. **Dampak Skala Big Data:** Penambahan volume data dari 202.493 menjadi 1.051.451 baris menurunkan MdAPE dari kisaran 14,6% menjadi 10,56%-11,10%, menaikkan proporsi prediksi dalam toleransi `±20%` dari ~62,9% menjadi **76,42%**, dan menaikkan $R^2$ hingga **0,9003**.
+3. **Kesiapan Aplikasi Web (`AIRIRA-Web`):** Aplikasi web Flask menyajikan prediksi konsensus (median dari CatBoost, XGBoost, dan LightGBM), mendukung input jumlah silinder standar Indonesia (`<=1000 cc` 3 silinder, `1001-2500 cc` 4 silinder, `2501-3500 cc` 6 silinder, `>3500 cc` 8 silinder), normalisasi drivetrain (`AWD`/`4WD`), serta pilihan merek lokal dan global.
 
 ---
 
 ## 7. Kesimpulan
 
-Model CatBoost yang dikembangkan terbukti efektif memprediksi harga tawar mobil bekas pasar Amerika Serikat dengan akurasi MAE 3.490,61 USD dan R² 0,7846. Estimasi rentang ketidakpastian 90% berhasil menangkap 80,25% harga pasar aktual pada data uji independen. Protokol pemisahan data per VIN dan pembatasan evaluasi test set sekali pakai menjamin seluruh metrik bebas dari bias optimisme dan kebocoran data.
+Revisi pipeline v3 menuntaskan dua kelemahan utama versi terdahulu: keterbatasan metrik evaluasi dan potensi distorsi anomali dataset pada pelatihan. Pada dataset Craigslist bersih v3, ketiga model gradient boosting mencatat $R^2$ di kisaran **0,8539-0,8564** dan MdAPE **14,59%-14,74%**. Pada skala Big Data (>1 juta baris), performa meningkat hingga **$R^2 = 0,9003$** (MAE **2.480,62 USD**, MdAPE **10,56%**, Within ±20% **76,42%**), membuktikan efektivitas pengolahan data masif dengan protokol split anti-kebocoran berbasis VIN.
 
 ---
 
-## 8. Keterbatasan Penelitian
+## 8. Keterbatasan dan Integritas Data
 
-1. Target yang diprediksi adalah asking price dari iklan, bukan harga riil transaksi di kasir dealer.
-2. Data bersumber dari dinamika pasar Amerika Serikat pada tahun 2021, sehingga tidak dapat digunakan sebagai acuan langsung pasar Indonesia tanpa pelatihan ulang pada dataset domestik.
-3. Nilai kilometer pada data eksternal Illinois memiliki proporsi missing yang tinggi (50,6%), menuntut prosedur imputasi yang berpotensi menambah bias estimasi.
-
----
-
-## 9. Integritas Data dan Repositori
-
-Seluruh angka hasil pengujian dalam dokumen ini diambil langsung dari artefak eksekusi yang tersimpan pada folder `runs/` dan `hasil_pipeline/`. Test set hanya dievaluasi tepat satu kali setelah model dan hyperparameter dikunci. Repositori dilengkapi script inferensi interaktif (`script/predict.py`) untuk pengujian langsung oleh pengguna.
+1. Target prediksi tetap berupa *asking price* pasar Amerika Serikat; estimasi Rupiah di aplikasi web merupakan hasil konversi kurs Rp 16.000/USD sebagai demonstrasi konsep.
+2. Dari 609 iklan Carsome (sekitar 2023), hanya 68 (11,17%) yang modelnya ada di data latih AS (`runs/uji_silang_indonesia.json`). Pada 68 iklan yang dapat diuji, XGBoost cenderung memperkirakan lebih tinggi dari harga iklan (median rasio 1,22 sampai 1,31).
+3. Pada dataset Illinois, sekitar separuh baris tidak mencantumkan jarak tempuh asli, sehingga ditangani melalui indikator `odometer_missing` dan imputasi median khusus dari `Train Fit`.
+4. Seluruh angka dalam laporan ini diambil langsung dari berkas JSON di `runs/` dan `model/` hasil eksekusi aktual tanggal 4 Desember 2026.

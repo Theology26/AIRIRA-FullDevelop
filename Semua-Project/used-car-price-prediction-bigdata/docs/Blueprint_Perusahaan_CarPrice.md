@@ -1,33 +1,32 @@
-# BLUEPRINT PERUSAHAAN: CAR PRICE (Estimasi Harga Wajar Mobil Bekas)
+# BLUEPRINT PERUSAHAAN: CAR PRICE / AIRIRA (Estimasi Harga Wajar Mobil Bekas)
 
 ## Master Blueprint Lintas Divisi
 
-Aplikasi dan layanan estimasi harga wajar mobil bekas dengan rentang harga terkalibrasi.
-Entitas: Proyek Akhir COMP6678004 Big Data Analytics for Business (BINUS), dengan rencana pengembangan lanjutan.
-Badan usaha (rencana): Dalam tahap riset validasi; rujukan legalitas pada Bagian 7.
-**Versi:** 1.0 (Final Terverifikasi) · 22 November 2026
-**Dokumen induk teknis:** Laporan_Pengujian.md, PANDUAN_TRAINING_ML_UsedCar.md
-**Status:** Seluruh metrik model dan validasi telah teruji secara empiris melalui file eksekusi pada folder `runs/` dan `hasil_pipeline/`.
+Aplikasi dan layanan estimasi harga wajar mobil bekas dengan komparasi tiga model AI serta rentang harga terukur.
+Entitas: Proyek Akhir COMP6678004 Big Data Analytics for Business (BINUS), terintegrasi dengan antarmuka web `AIRIRA-Web`.
+**Versi:** 3.0 (Revisi Multi-Metrik, Split 3-Partisi, & Skala Big Data 1,05 Juta Baris) · 4 Desember 2026
+**Dokumen induk teknis:** `Laporan_Pengujian.md`, `LAPORAN_TRAINING.md`, `PANDUAN_TRAINING_ML_UsedCar.md`
+**Status:** Seluruh metrik model dan validasi telah teruji secara empiris melalui berkas eksekusi di folder `runs/` dan `model/`.
 
 **Standar label dokumen:**
-- **[Terverifikasi]**: Data bersumber dari file hasil eksekusi atau referensi publik yang dapat dibuka ulang.
-- **[Asumsi]**: Hipotesis bisnis yang telah diselaraskan dengan hasil pengujian empiris.
+- **[Terverifikasi]**: Data bersumber langsung dari berkas hasil eksekusi atau referensi publik resmi.
+- **[Asumsi]**: Hipotesis bisnis yang diselaraskan dengan hasil pengujian empiris.
 
 ---
 
 ## RINGKASAN EKSEKUTIF
 
-Car Price menghadirkan estimasi harga wajar untuk mobil bekas berdasarkan interaksi fitur merek, model spesifik, tahun pembuatan, akumulasi jarak tempuh (odometer), kondisi fisik, transmisi, jenis bahan bakar, dan tipe bodi. Berbeda dari kalkulator harga konvensional yang menyajikan angka tunggal, Car Price menyediakan estimasi rentang harga 90% (kuantil 0,10 sampai 0,90). Format ini mengomunikasikan ketidakpastian kondisi kendaraan secara transparan kepada pengguna.
+AIRIRA / Car Price menghadirkan estimasi harga mobil bekas berdasarkan interaksi pabrikan, model kendaraan, tahun produksi, jarak tempuh (odometer), jumlah silinder, transmisi, bahan bakar, penggerak roda, tipe bodi, warna, dan kondisi fisik. Selain menyajikan estimasi konsensus tiga model (`CatBoost`, `XGBoost`, `LightGBM`), pipelinenya juga menyediakan interval ketidakpastian nominal 80% (`q10` sampai `q90`, mencakup sekitar 8 dari 10 mobil sejenis) serta evaluasi posisi harga listing terhadap pasar.
 
 | Dimensi | Deskripsi |
 |---|---|
-| Masalah Utama | Penjual dan pembeli perorangan mengalami asimetri informasi dan tidak memiliki acuan harga pasar yang terukur |
-| Solusi Produk | Estimasi harga wajar titik tengah + rentang 90% terkalibrasi + evaluasi posisi listing (di bawah, wajar, atau di atas rentang) |
+| Masalah Utama | Penjual dan pembeli perorangan mengalami asimetri informasi dan kesulitan menilai kewajaran harga mobil bekas |
+| Solusi Produk | Prediksi konsensus 3 model ML + interval kuantil nominal 80% (`q10`–`q90`) + proyeksi untung/rugi terhadap harga beli di aplikasi web AIRIRA |
 | Pengguna Sasaran | Pembeli mobil bekas, penjual perorangan, dan pemilik dealer skala kecil |
-| Model Bisnis | Freemium (akses gratis untuk pengecekan harian, tier berbayar untuk riwayat dan komparasi massal) |
-| Keunggulan Utama | Rentang kuantil dengan cakupan empiris terukur (80,25% pada data uji), bukan sekadar klaim akurasi teoretis |
-| Batasan Kritis | Model dilatih pada data listing Craigslist Amerika Serikat (asking price); implementasi pasar Indonesia memerlukan data lokal |
-| Status Fase | Fase 1 Selesai (Validasi teknis penuh, model terkunci, evaluasi test set dan validasi eksternal sukses) |
+| Model Bisnis | Freemium (pengecekan harian gratis, tier berbayar untuk analitik inventaris dan laporan PDF) |
+| Keunggulan Teknis | Dilatih hingga skala Big Data 1.051.451 baris ($R^2 = 0,9003$, MdAPE 10,56%, akurasi Within ±20% sebesar 76,42%) |
+| Batasan Kritis | Model dilatih pada data listing Amerika Serikat (Craigslist & Illinois); implementasi komersial di Indonesia memerlukan data transaksi lokal |
+| Status Fase | Fase 1 + Revisi v3 Selesai (Split 3-partisi anti-leakage, 13 metrik regresi, UI web silinder & merek global) |
 
 ---
 
@@ -37,150 +36,97 @@ Car Price menghadirkan estimasi harga wajar untuk mobil bekas berdasarkan intera
 
 | Aspek | Pernyataan |
 |---|---|
-| Visi | Menjadi standar acuan harga mobil bekas yang transparan, terukur, dan dapat dipertanggungjawabkan secara statistik |
-| Misi | Menyediakan perkiraan harga dengan batas ketidakpastian yang jelas berbasis data publik berlisensi resmi |
-| Nilai Pokok | (1) Keterbukaan terhadap ketidakpastian, (2) Pembuktian empiris sebelum klaim, (3) Kepatuhan lisensi data, (4) Pelengkap keputusan pengguna |
+| Visi | Menjadi acuan estimasi harga mobil bekas yang transparan, terukur, dan dapat dipertanggungjawabkan secara statistik |
+| Misi | Menyediakan perkiraan harga beserta sebaran ketidakpastian berbasis data publik berlisensi resmi |
+| Nilai Pokok | (1) Keterbukaan terhadap ketidakpastian, (2) Pembuktian empiris lintas metrik, (3) Kepatuhan lisensi data, (4) Pendukung keputusan pengguna |
 
 ### 1.2 Posisi Pasar & Analisis Kompetitor
 
-| Kategori Platform | Contoh Entitas | Fokus Layanan | Wilayah Operasional | Kekuatan | Kelemahan Dibanding Car Price |
-|---|---|---|---|---|---|
-| Marketplace Indonesia | OLX Autos, Mobil123, Carmudi | Iklan listing dan titip jual | Indonesia | Basis pengguna besar, unit lokal | Hanya memberi estimasi tunggal kasar tanpa rentang ketidakpastian |
-| Valuasi Pasar Global | Kelley Blue Book (KBB), Edmunds | Panduan nilai tukar dan retail | Amerika Serikat | Data transaksi historis puluhan tahun | Rumus proprietary tertutup, sulit diintegrasikan ke platform independen |
-| Dealer Digital Terintegrasi | Carvana, Vroom | Jual beli mobil bekas daring | Amerika Serikat | Valuasi instan dengan penawaran beli | Estimasi cenderung bias ke margin keuntungan platform |
+| Kategori Platform | Contoh Entitas | Fokus Layanan | Wilayah | Kelebihan AIRIRA Dibanding Kompetitor |
+|---|---|---|---|---|
+| Marketplace Indonesia | OLX Autos, Mobil123, Carmudi | Iklan listing dan titip jual | Indonesia | Menyediakan komparasi 3 model AI, rentang batas bawah-atas, dan kalkulasi potensi untung/rugi |
+| Valuasi Pasar Global | Kelley Blue Book (KBB), Edmunds | Panduan nilai tukar dan retail | Amerika Serikat | Pipeline terbuka dan dapat diaudit langsung di kode sumber |
+| Dealer Digital Terintegrasi | Carvana, Vroom | Jual beli daring | Amerika Serikat | Tidak terikat margin pembelian dealer internal |
 
 ### 1.3 Diferensiasi Produk
 
 | # | Pilar Diferensiasi | Bukti Empiris | Status |
 |---|---|---|---|
-| D1 | Rentang kuantil 90% dengan cakupan teruji pada test set | Cakupan empiris 80,25% (95% CI: [79,88%; 80,62%]), lebar 29.890,99 USD | [Terverifikasi] |
-| D2 | Evaluasi posisi harga listing (di bawah, wajar, di atas rentang) | Berjalan langsung pada modul CLI `script/predict.py` | [Terverifikasi] |
-| D3 | Protokol pengujian bersih tanpa kebocoran data | 5-Fold GroupKFold per nomor VIN, irisan VIN train-test = 0, evaluasi test set sekali | [Terverifikasi] |
-| D4 | Transparansi keterbatasan dan basis data di setiap luaran | Informasi basis data Craigslist dan kurs referensi tampil di setiap prediksi | [Terverifikasi] |
-| D5 | Basis data legal berlisensi resmi | Craigslist vehicles.csv berlisensi Public Domain (CC0) | [Terverifikasi] |
-
-### 1.4 Batasan Strategis
-- Seluruh model dilatih menggunakan harga penawaran (asking price), bukan harga transaksi kasir.
-- Penerapan komersial pada pasar Indonesia wajib didahului oleh pengumpulan data listing lokal yang memiliki izin resmi.
+| D1 | Komparasi langsung 3 arsitektur boosting pada web | CatBoost, XGBoost, dan LightGBM aktif di `AIRIRA-Web/server.py` | [Terverifikasi] |
+| D2 | Skala Big Data >1 juta baris dari 6,12 juta baris mentah | 1.051.451 baris bersih (`R² = 0,9003`, `MAE = $2.480,62`, `MdAPE = 10,56%`) | [Terverifikasi] |
+| D3 | Protokol split 3-partisi berbasis nomor VIN bebas kebocoran | `Train Fit` / `Validation` / `Sacred Test`, irisan grup = 0 | [Terverifikasi] |
+| D4 | Evaluasi 13 metrik regresi dan 4 metrik kuantil | Melampaui $R^2$ dan MAE lewat MedAE, MdAPE, sMAPE, RMSLE, Within ±20% | [Terverifikasi] |
+| D5 | Antarmuka web adaptif pasar Indonesia dan merek global | Pilihan silinder standar Indonesia, drivetrain AWD/4WD, serta 19 merek mobil | [Terverifikasi] |
 
 ---
 
 ## BAGIAN 2: DIVISI BISNIS & MONETISASI
 
-### 2.1 Model Pendapatan
-
-| Aliran Pendapatan | Skema Layanan | Status Kesiapan |
-|---|---|---|
-| Konsumen Individu (Freemium) | Gratis: 3 kali pengecekan per hari. Berbayar: analisis perbandingan listing tak terbatas dan ekspor laporan PDF | Siap uji coba |
-| Dealer Skala Kecil (B2B SaaS) | Langganan bulanan untuk valuasi inventaris massal dan akses API ringan | Fase 2 |
-| Riset & Laporan Tren Pasar | Publikasi tren depresiasi harga berkala per segmen kendaraan | Fase 3 |
-
-### 2.2 Struktur Penetapan Harga (Rencana Awal)
+### 2.1 Model Pendapatan & Harga
 
 | Tingkatan Layanan | Biaya Langganan | Fasilitas yang Diberikan | Target Pengguna |
 |---|---|---|---|
-| Basic (Gratis) | Rp 0 | 3 estimasi per hari, rentang 90%, status posisi listing | Pembeli perorangan kasual |
-| Pro (Bulanan) | Rp 49.000 / bulan | Estimasi tanpa batas, komparasi 5 listing sekaligus, unduh PDF | Pembeli aktif & penjual unit |
+| Basic (Gratis) | Rp 0 | 3 estimasi per hari, perbandingan 3 model, status untung/rugi | Pembeli perorangan |
+| Pro (Bulanan) | Rp 49.000 / bulan | Estimasi tanpa batas, komparasi multi-listing, ekspor ringkasan | Pembeli aktif & penjual unit |
 | Dealer Partner | Rp 399.000 / bulan | Valuasi inventaris massal (hingga 100 unit/hari), akses API | Dealer mobil bekas mandiri |
 
-### 2.3 Kerangka Unit Economics
+### 2.2 Kerangka Unit Economics [Asumsi]
 
 | Metrik | Formula | Target Operasional |
 |---|---|---|
 | Customer Acquisition Cost (CAC) | Total biaya akuisisi / pelanggan berbayar baru | < Rp 75.000 |
 | Average Revenue Per User (ARPU) | Total pendapatan bulanan / pelanggan aktif berbayar | Rp 49.000 - Rp 99.000 |
 | Monthly Churn Rate | Jumlah pelanggan berhenti / total pelanggan aktif awal bulan | < 5% per bulan |
-| Lifetime Value (LTV) | ARPU × Margin Kotor / Churn Rate | > Rp 300.000 |
+| Lifetime Value (LTV) | ARPU x Margin Kotor / Churn Rate | > Rp 300.000 |
 | Rasio LTV : CAC | LTV / CAC | > 3 : 1 |
-| Periode Pengembalian Modal (Payback) | CAC / ARPU Bulanan | < 3 bulan |
 
 ---
 
 ## BAGIAN 3: DIVISI ENGINEERING (ML & PLATFORM)
 
-### 3.1 Standar Teknis & Arsitektur
+### 3.1 Arsitektur Model & Aplikasi Web
+- **Runtime:** Python 3.12, CatBoost 1.2.10, XGBoost (CUDA), LightGBM, Scikit-Learn, DuckDB, Flask.
+- **Preprocessing Tabular Bebas Kebocoran:** 5-fold *GroupKFold Out-of-Fold Smoothed Target Encoding*, *Frequency Encoding*, dan *One-Hot Encoding* yang disimpan ke `preprocessor_artifacts.json`.
+- **Web App (`AIRIRA-Web`):** Halaman responsif (`index.html`, `main.js`, `style.css`) terhubung ke API Flask (`server.py` -> `/api/predict`) yang memanggil `tahap5_prediksi.py`.
 
-| Komponen | Spesifikasi Terpilih | Catatan Kinerja |
-|---|---|---|
-| Bahasa & Runtime | Python 3.12 | Menggunakan CatBoost 1.2, Scikit-Learn 1.9, Pandas 3.1 |
-| Model Titik Rekomendasi | CatBoostRegressor (GPU) | 800 iterasi, kedalaman 10, learning rate 0,05, L2 reg 1 |
-| Model Rentang Ketidakpastian | Dual CatBoost Regressor (q10 & q90) | Objective Quantile (alpha=0,10 dan 0,90), 800 iterasi |
-| Kecepatan Inferensi | < 5 milidetik per kendaraan | Sangat ringan untuk dijalankan pada CPU server sederhana |
-| Isolasi Validasi | GroupKFold berbasis nomor VIN | Menghindari data leakage antar unit yang sama |
+### 3.2 Metrik Kinerja Model pada Sacred Test Set
 
-### 3.2 Metrik Kinerja Model Terpilih (Hasil Uji Final Test Set)
+**A. Craigslist v3 (202.493 baris, 40.308 unit uji):**
 
-| Model | MAE (USD) | RMSE (USD) | R² | Cakupan 90% | Lebar Rentang (USD) |
-|---|---|---|---|---|---|
-| Baseline Dummy (Median) | 9.876,02 | 13.163,88 | 0,0001 | n/a | n/a |
-| Random Forest (Pembanding) | 3.635,14 | 6.336,46 | 0,7683 | n/a | n/a |
-| LightGBM (Pembanding) | 3.616,02 | 6.207,81 | 0,7776 | n/a | n/a |
-| XGBoost (Pembanding) | 3.570,40 | 6.204,57 | 0,7778 | n/a | n/a |
-| **CatBoost v3 (Terpilih)** | **3.490,61** | **6.108,96** | **0,7846** | **80,25%** | **29.890,99** |
+| Model | MAE (USD) | RMSE (USD) | MedAE (USD) | $R^2$ | MdAPE | RMSLE | Within ±20% | P95 Error |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline Dummy (Median) | 9.287,39 | 13.460,42 | 6.600,00 | -0,0813 | 55,25% | 0,8513 | 16,16% | 28.600,00 |
+| Random Forest | 3.655,54 | 6.524,03 | 1.986,00 | 0,7460 | 17,38% | 0,4508 | 55,51% | 12.221,23 |
+| **XGBoost (CUDA)** | **2.834,56** | **4.905,43** | 1.657,08 | **0,8564** | **14,59%** | **0,3774** | **62,96%** | 9.364,61 |
+| **CatBoost (`depth=10`)** | 2.841,87 | 4.947,05 | **1.651,33** | 0,8539 | 14,63% | 0,3805 | 62,71% | **9.282,98** |
+| **LightGBM** | 2.854,46 | 4.936,41 | 1.672,58 | 0,8546 | 14,74% | 0,3803 | 62,51% | 9.420,62 |
 
-CatBoost berhasil memangkas MAE sebesar 64,6% dibanding baseline dummy, dengan selang kepercayaan bootstrap 95% untuk MAE berada di rentang [3.446,50 USD; 3.534,80 USD].
+**B. Big Data v3 (1.051.451 baris, 211.161 unit uji):**
 
-### 3.3 Struktur Repositori Terverifikasi
-
-```
-car_price_ai/
-├── docs/                      (dokumentasi bisnis, ilmiah, dan panduan)
-├── script/                    (kode pipeline, clean, train, evaluasi, predict.py)
-├── runs/                      (hasil eksekusi: eda/, cv/, model/, calibration/, test_results.json)
-├── hasil/                     (model terkunci: catboost_mean_v3.cbm, catboost_q10/q90)
-├── hasil_pipeline/            (artefak lengkap parquet, tabel json, dan log pipeline)
-├── data_mentah/               (vehicles.csv)
-└── AGENTS.md                  (aturan baku penulisan dan integritas data)
-```
+| Model | MAE (USD) | RMSE (USD) | MedAE (USD) | $R^2$ | MdAPE | RMSLE | Within ±20% | Cakupan 80% |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **XGBoost (CUDA)** | **2.480,62** | **3.806,91** | **1.664,62** | **0,9003** | **10,56%** | **0,2373** | **76,42%** | N/A |
+| **LightGBM** | 2.492,20 | 3.808,88 | 1.681,38 | 0,9002 | 10,65% | 0,2419 | 76,19% | N/A |
+| **CatBoost** | 2.600,30 | 3.983,87 | 1.748,19 | 0,8908 | 11,10% | 0,2471 | 74,78% | **79,87%** |
 
 ---
 
-## BAGIAN 4: DIVISI PRODUK & DESAIN
-
-### 4.1 Prinsip Desain Produk
-1. Luaran informatif dalam lima detik: pengguna langsung melihat harga titik tengah, batas rentang 90%, dan badge posisi listing.
-2. Tidak menyembunyikan ketidakpastian: rentang harga ditampilkan berdampingan dengan estimasi titik.
-3. Form input ringkas: kolom utama hanya memerlukan merek, model, tahun, kilometer, dan kondisi; atribut pelengkap memiliki nilai default otomatis.
-
-### 4.2 Matriks Fitur (MoSCoW)
-- **Must Have (MVP):** Form spesifikasi mobil, output harga rekomendasi, rentang harga 90%, badge status harga listing, dan keterangan batasan data.
-- **Should Have (Fase 1):** Pilihan satuan jarak (km atau mil), konversi mata uang (USD dan IDR), dan kalkulator negosiasi.
-- **Could Have (Fase 2):** Ekspor ringkasan valuasi format PDF dan perbandingan multi-listing.
-- **Won't Have (Saat Ini):** Penjaminan transaksi jual beli dan inspeksi mekanik daring.
-
----
-
-## BAGIAN 5: DIVISI LEGAL & KEPATUHAN
-
-### 5.1 Status Lisensi Data
+## BAGIAN 4: DIVISI LEGAL & KEPATUHAN
 
 | Sumber Data | Lisensi Resmi | Kepatuhan Penggunaan |
 |---|---|---|
-| Craigslist vehicles.csv (Kaggle) | Public Domain (CC0) | Bebas digunakan untuk riset akademik dan pengembangan analitik |
-| CIS Automotive Kaggle Sample (Illinois) | Open Data Commons (ODbL) | Diizinkan untuk analisis komparatif dan pengujian validasi |
-| Scraping Marketplace Ilegal | Tidak Berizin | Dilarang keras dan tidak digunakan dalam sistem |
-
-### 5.2 Lisensi Pustaka Perangkat Lunak
-- CatBoost: Apache License 2.0 (Komersial & riset diizinkan).
-- XGBoost: Apache License 2.0.
-- Scikit-Learn: BSD 3-Clause License.
-- Pandas & NumPy: BSD 3-Clause License.
+| Craigslist `vehicles.csv` (Kaggle) | Public Domain (CC0) | Bebas digunakan untuk riset akademik dan pengembangan analitik |
+| CIS Automotive Kaggle Sample (Illinois) | Open Data Commons (ODbL) | Diizinkan untuk pelatihan skala Big Data dan validasi lintas platform |
+| Pustaka ML (CatBoost, XGBoost, LightGBM, Scikit-Learn, Flask) | Apache 2.0 / MIT / BSD | Diizinkan untuk riset dan deployment |
 
 ---
 
-## BAGIAN 6: PAPAN KPI DIVISI & STATUS AKHIR
+## BAGIAN 5: PAPAN KPI DIVISI & STATUS AKHIR
 
-| Kode | Indikator Kinerja Utama | Target Minimal | Hasil Nyata | Status |
+| Kode | Indikator Kinerja Utama | Target Minimal | Hasil Nyata (v3) | Status |
 |---|---|---|---|---|
-| K1 | Penurunan MAE terhadap baseline | Lebih baik > 40% | Berkurang 64,6% (MAE 3.490,61 USD) | HIJAU |
-| K2 | Cakupan rentang 90% pada test set | Rentang 80% s/d 95% | 80,25% (95% CI: 79,88% - 80,62%) | HIJAU |
-| K3 | Uji kebocoran data (irisan nomor VIN) | Tepat 0 irisan | 0 irisan antara train dan test | HIJAU |
-| K4 | Uji validasi eksternal (Illinois) | MAE terukur | MAE 6.625,87 USD (subset valid) | HIJAU |
-| K5 | Kecepatan respons inferensi | < 1 detik | < 0,05 detik per prediksi | HIJAU |
-| K6 | Integritas penulisan anti-ai-slop | Bebas em-dash & kata klise | Standar editorial dipatuhi 100% | HIJAU |
-
----
-
-## PENUTUP & KESIAPAN EKSEKUSI
-
-Blueprint ini menyatukan landasan ilmiah `Laporan_Pengujian.md`, kode operasional `script/predict.py`, serta strategi bisnis platform Car Price. Seluruh indikator kinerja teknis telah berstatus hijau dan siap dipertanggungjawabkan di hadapan dewan penguji.
+| K1 | Penurunan MAE terhadap baseline | > 40% | 69,48% (Craigslist XGB) / 70,68% (Big Data CB) | HIJAU |
+| K2 | Cakupan interval nominal 80% (`q10`–`q90`) Big Data | Mendekati 80% (8 dari 10 mobil) | 79,87% (lebar rata-rata $8.665,78) | HIJAU |
+| K3 | Uji kebocoran data (irisan grup VIN) | Tepat 0 irisan | 0 irisan antara Fit, Val, dan Test | HIJAU |
+| K4 | Perluasan metrik evaluasi di luar $R^2$ & MAE | > 5 metrik tambahan | 13 metrik regresi + 4 metrik kuantil aktif | HIJAU |
+| K5 | Verifikasi API Flask `AIRIRA-Web` | HTTP 200 OK | `/api/health`, `/`, dan `/api/predict` lulus uji | HIJAU |

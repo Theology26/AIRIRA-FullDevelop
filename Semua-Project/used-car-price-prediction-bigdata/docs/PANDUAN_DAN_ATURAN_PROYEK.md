@@ -1,6 +1,6 @@
-# PANDUAN DAN ATURAN TERPADU PROYEK: CAR PRICE AI
+# PANDUAN DAN ATURAN TERPADU PROYEK: CAR PRICE AI / AIRIRA
 
-Dokumen ini merupakan konsolidasi tunggal dari seluruh aturan kerja, standar mutu penulisan (Anti-AI-Slop), protokol integritas data machine learning, dan panduan operasional teknis dalam repositori Car Price.
+Dokumen ini merupakan konsolidasi aturan kerja, standar mutu penulisan (Anti-AI-Slop), protokol integritas data machine learning, dan panduan operasional teknis dalam repositori CarPrice AI.
 
 ---
 
@@ -29,11 +29,11 @@ Seluruh luaran teks, laporan, slide, komentar kode, dan dokumentasi teknis wajib
 
 ## 2. Protokol Integritas Data & Anti-Kebocoran (Anti-Data Leakage)
 
-1. **Keaslian Angka:** Seluruh angka metrik (MAE, RMSE, R², cakupan rentang, lebar rentang, pinball loss) wajib diambil langsung dari berkas eksekusi pada folder `runs/` atau `hasil_pipeline/`. Dilarang mengutip angka dari ingatan atau estimasi buatan.
-2. **Pemisahan Berbasis Identitas Kendaraan (VIN):** Seluruh pemisahan data (GroupShuffleSplit dan 5-fold GroupKFold) wajib menggunakan nomor identifikasi kendaraan (VIN). Irisan VIN antara data latih dan data uji wajib tepat sama dengan nol.
-3. **Isolasi Test Set:** Data uji (test set) hanya dievaluasi tepat satu kali setelah model dan hyperparameter dikunci secara permanen.
-4. **Transformasi di Dalam Fold:** Perhitungan statistik ringkasan, imputasi nilai tengah, dan batas outlier harga persentil 99,9 hanya dihitung dari data latih, bukan dari seluruh data atau data uji.
-5. **Independensi Fitur:** Tidak boleh ada variabel fitur yang diturunkan langsung dari harga target.
+1. **Keaslian Angka:** Seluruh angka metrik (`MAE`, `RMSE`, `MedAE`, `R²`, `Adj. R²`, `MAPE`, `MdAPE`, `sMAPE`, `RMSLE`, `Within ±15%/±20%`, `P95 Error`, `MBE`, `Cakupan 80%`, `Pinball Loss`) wajib diambil langsung dari berkas eksekusi pada folder `runs/` atau `model/`. Dilarang mengutip angka dari ingatan atau estimasi buatan.
+2. **Pemisahan Berbasis Identitas Kendaraan (VIN):** Seluruh pemisahan data (`bagi_data_grup()` di `script/tahap2_fitur.py`) wajib menggunakan nomor identifikasi kendaraan (VIN) ke dalam tiga partisi (`Train Fit`, `Validation`, `Sacred Test`). Irisan grup antar seluruh partisi wajib tepat sama dengan nol.
+3. **Isolasi Test Set:** Data uji (`Sacred Test`) hanya dievaluasi tepat satu kali setelah model dan hyperparameter dikunci.
+4. **Transformasi di Dalam Partisi Fit:** Perhitungan median numerik, 5-fold *GroupKFold Target Encoding*, *Frequency Encoding*, dan kosakata *One-Hot* hanya dihitung dari `Train Fit`, lalu diterapkan ke `Validation`, `Sacred Test`, dan inferensi melalui `preprocessor_artifacts.json`.
+5. **Independensi Fitur:** Tidak boleh ada variabel fitur yang diturunkan langsung dari harga target pada saat inferensi.
 
 ---
 
@@ -41,46 +41,48 @@ Seluruh luaran teks, laporan, slide, komentar kode, dan dokumentasi teknis wajib
 
 | Anggota Tim | Peran Utama | Tanggung Jawab Operasional |
 |---|---|---|
-| Theo | Ketua Tim & ML Lead | Arsitektur model CatBoost, tuning hyperparameter, evaluasi kuantil |
-| Ferro | Data Engineer | Pipeline pembersihan data mentah, deduplikasi VIN, kurasi fitur |
-| Ruvy | QA & Validation Specialist | Audit kebocoran data, pemetaan skema Illinois, validasi eksternal |
+| Theo | Ketua Tim & ML Lead | Arsitektur model CatBoost/XGBoost/LightGBM, tuning hyperparameter, evaluasi kuantil |
+| Ferro | Data Engineer | Pipeline pembersihan data mentah v3, deduplikasi VIN, kurasi fitur, integrasi web AIRIRA |
+| Ruvy | QA & Validation Specialist | Audit kebocoran data 3-partisi, pemetaan skema Illinois, verifikasi metrik multi-dimensi |
 | Irving | Product & Business Strategist | Penyusunan draf business poster, pitch deck, analisis nilai pasar |
 
 ---
 
 ## 4. Panduan Eksekusi Teknis & Modul Inferensi
 
-Repositori menyediakan skrip inferensi terpadu yang dapat dijalankan langsung:
+Skrip inferensi dan aplikasi web terpadu dapat dijalankan langsung:
 
-```bash
-# Menjalankan 3 sampel kendaraan uji bawaan
-python script/predict.py --contoh
+```powershell
+# Menjalankan komparasi Craigslist v3 vs Big Data v3
+python script/tahap4_evaluasi.py
 
-# Menjalankan mode interaktif tanya-jawab di terminal
-python script/predict.py --interaktif
+# Menjalankan sampel kendaraan uji CLI (varian Craigslist & Big Data)
+python script/tahap5_prediksi.py --contoh
+python script/tahap5_prediksi.py --model bigdata --contoh
 
 # Menjalankan prediksi langsung dengan spesifikasi kustom
-python script/predict.py --merek toyota --model camry --tahun 2018 --km 60000 --kondisi good --harga 18500
+python script/tahap5_prediksi.py --tahun 2019 --pabrikan toyota --tipe_mobil camry --km 65000 --kondisi good --harga_listing 18500
 
-# Menjalankan evaluasi model pada data uji
-python script/evaluasi.py
+# Menjalankan server web AIRIRA (dari folder AIRIRA-Web)
+python server.py
 ```
 
 Luaran sistem menyajikan:
-- Harga rekomendasi wajar (titik tengah CatBoost).
-- Rentang estimasi wajar 90% (kuantil bawah q10 dan kuantil atas q90).
-- Konversi nilai ganda dalam USD dan Rupiah (kurs Rp 16.000 / USD).
-- Evaluasi posisi listing pengguna: `[WAJAR]`, `[DI_BAWAH_RENTANG]`, atau `[DI_ATAS_RENTANG]`.
-- Penafian transparan bahwa model memprediksi harga tawar pasar Amerika Serikat.
+- Estimasi konsensus tiga model (`CatBoost`, `XGBoost`, `LightGBM`) pada varian Craigslist, atau titik tengah plus interval nominal 80% (`q10` dan `q90`, sekitar 8 dari 10 mobil sejenis) pada varian Big Data.
+- Konversi nilai dalam USD dan Rupiah (kurs Rp 16.000 / USD).
+- Evaluasi posisi listing pengguna: `WAJAR`, `DI_BAWAH_RENTANG`, atau `DI_ATAS_RENTANG`.
+- Penafian bahwa model dilatih pada harga tawar pasar Amerika Serikat.
 
 ---
 
 ## 5. Indeks Dokumen Terkait di Folder `docs/`
 
-- [Blueprint_Perusahaan_CarPrice.md](file:///d:/car_price_ai/docs/Blueprint_Perusahaan_CarPrice.md): Dokumen strategi bisnis, unit economics, matriks MoSCoW, dan KPI divisi.
-- [PANDUAN_TRAINING_ML_UsedCar.md](file:///d:/car_price_ai/docs/PANDUAN_TRAINING_ML_UsedCar.md): Rincian teknis langkah pelatihan dan kalibrasi rentang.
-- [Laporan_Pengujian.md](file:///d:/car_price_ai/docs/Laporan_Pengujian.md): Rincian tabel evaluasi CV, test set 95% bootstrap CI, dan analisis segmen.
-- [LAPORAN_AKHIR.md](file:///d:/car_price_ai/docs/LAPORAN_AKHIR.md): Laporan ilmiah akademik lengkap (IMRAD).
-- [Poster_Bisnis_Draft.md](file:///d:/car_price_ai/docs/Poster_Bisnis_Draft.md): Desain poster bisnis dan naskah presentasi 3 menit.
-- [LAPORAN_STATUS_TIM.md](file:///d:/car_price_ai/docs/LAPORAN_STATUS_TIM.md): Laporan kemajuan sprint tim.
-- [PROGRESS.md](file:///d:/car_price_ai/docs/PROGRESS.md): Rekap status tahapan proyek T0 sampai T7.
+- [Blueprint_Perusahaan_CarPrice.md](./Blueprint_Perusahaan_CarPrice.md): Dokumen strategi bisnis, unit economics, matriks MoSCoW, dan KPI divisi.
+- [PANDUAN_TRAINING_ML_UsedCar.md](./PANDUAN_TRAINING_ML_UsedCar.md): Rincian teknis langkah pelatihan v3, split 3-partisi, dan metrik lengkap.
+- [PANDUAN_PRESENTASI_BIGDATA.md](./PANDUAN_PRESENTASI_BIGDATA.md): Panduan presentasi Big Data 4V dan tanya jawab penguji.
+- [Laporan_Pengujian.md](./Laporan_Pengujian.md): Rincian tabel benchmark Craigslist v3 dan Big Data v3 beserta tautan grafik.
+- [LAPORAN_TRAINING.md](./LAPORAN_TRAINING.md): Rincian parameter, hasil validasi vs test, dan metrik lengkap.
+- [LAPORAN_AKHIR.md](./LAPORAN_AKHIR.md): Laporan ilmiah akademik lengkap (IMRAD).
+- [Poster_Bisnis_Draft.md](./Poster_Bisnis_Draft.md): Desain poster bisnis dan naskah presentasi 3 menit.
+- [LAPORAN_STATUS_TIM.md](./LAPORAN_STATUS_TIM.md): Laporan kemajuan sprint tim.
+- [PROGRESS.md](./PROGRESS.md): Rekap status tahapan proyek T0 sampai T8.

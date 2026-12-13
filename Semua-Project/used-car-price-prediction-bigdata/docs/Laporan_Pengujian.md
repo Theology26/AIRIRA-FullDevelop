@@ -1,132 +1,115 @@
-# Laporan Pengujian dan Evaluasi: Prediksi Harga Mobil Bekas
+# Laporan Pengujian dan Evaluasi: Prediksi Harga Mobil Bekas (Revisi v3)
 
-**Tanggal:** 22 November 2026  
-**Status:** Hasil Pengujian Final Terverifikasi (Sumber: `runs/` dan `figur/`)
+**Tanggal:** 4 Desember 2026  
+**Status:** Hasil Pengujian Final Terverifikasi (Sumber: `runs/` dan `docs/figur/`)
 
 ---
 
 ## 1. Protokol Evaluasi
 
-Pengujian model dilakukan melalui empat lapis protokol untuk mencegah bias seleksi dan kebocoran data:
+Pengujian model dijalankan dengan protokol pemisahan 3-partisi berbasis nomor VIN melalui `bagi_data_grup()` untuk mencegah kebocoran data:
 
-| Tahap | Data | Tujuan | Aturan |
+| Tahap | Data Craigslist v3 | Data Big Data v3 | Aturan |
 |---|---|---|---|
-| Pemilihan model | Train Craigslist (178.273 baris) dengan GroupShuffleSplit per VIN | Menentukan arsitektur regresi terbaik dan hyperparameter optimal | Tidak menyentuh test set |
-| Kalibrasi rentang | Set kalibrasi terpisah (17.827 baris, 10% dari train) | Menghitung interval kuantil rentang ketidakpastian | Terisolasi dari tahap pemilihan model |
-| Test final | Test set sakral terpisah (45.353 baris) | Melaporkan performa akhir model terkunci | Hanya dievaluasi satu kali |
-| Validasi Big Data | Dataset Big Data Gabungan (1.072.918 baris) | Menguji skalabilitas dan generalisasi lintas ekosistem C2C dan B2C | Evaluasi terpisah pada test sakral 215k baris |
+| **Train Fit** | 138.117 baris (68,21%) | 755.921 baris (71,89%) | Fitting model, median imputasi, dan OOF target encoding |
+| **Validation** | 24.068 baris (11,89%) | 84.369 baris (8,02%) | *Early stopping* dan penalaan parameter tanpa menyentuh test set |
+| **Sacred Test** | 40.308 baris (19,91%) | 211.161 baris (20,08%) | Pengujian akhir satu kali pada model terkunci |
 
-Verifikasi nomor identifikasi kendaraan (VIN) memastikan irisan kode VIN antara set latih dan set uji tepat sama dengan nol (0% leakage).
+Verifikasi asersi irisan grup VIN antar seluruh pasangan partisi bernilai **0** (nol kebocoran data).
 
 ---
 
-## 2. Metrik Evaluasi
+## 2. Daftar Metrik Evaluasi (Di Luar $R^2$ dan MAE)
 
-| Metrik | Definisi | Interpretasi |
+| Metrik | Definisi | Kegunaan Praktis |
 |---|---|---|
-| MAE (USD) | Rata-rata selisih absolut harga aktual dan prediksi | Rata-rata besaran deviasi nilai pasar riil |
-| RMSE (USD) | Akar kuadrat rata-rata selisih kuadrat | Sensitivitas terhadap kesalahan prediksi ekstrem |
-| R² | Proporsi varians target harga yang dijelaskan model | Kualitas daya jelas fitur terhadap harga (0 s/d 1) |
-| Cakupan 90% | Persentase harga aktual yang masuk ke dalam rentang [q10, q90] | Target nominal 90% (toleransi 80% sampai 95%) |
-| Lebar rentang | Selisih batas atas (q90) dan batas bawah (q10) | Lebar interval ketidakpastian harga wajar |
-| 95% Bootstrap CI | Interval kepercayaan dari 1.000 kali resample pada test set | Rentang ketidakpastian statistik estimasi |
+| **MAE (USD)** | Rata-rata selisih absolut harga aktual dan prediksi | Rata-rata deviasi harga dalam satuan dolar |
+| **RMSE (USD)** | Akar rata-rata kuadrat selisih error | Peka terhadap kesalahan prediksi besar |
+| **MedAE (USD)** | Nilai tengah (median) selisih absolut | Mengukur error tipikal tanpa terpengaruh outlier mewah |
+| **$R^2$ & Adjusted $R^2$** | Proporsi varians target yang dijelaskan model (disesuaikan jumlah fitur) | Menilai kekuatan penjelas model terhadap skala dataset |
+| **MAPE & MdAPE (%)** | Rata-rata dan median persentase error absolut | Mengukur akurasi relatif antara mobil murah dan mahal |
+| **sMAPE (%)** | Rata-rata persentase error simetris | Mengurangi bias skala persentase |
+| **RMSLE** | RMSE pada skala `log1p(harga)` | Menilai proporsionalitas error lintas rentang harga |
+| **Within ±15% & ±20%** | Persentase prediksi yang meleset maksimal 15% / 20% | Metrik kesiapan bisnis yang mudah dibaca pengguna |
+| **P95 Abs Error (USD)** | Persentil ke-95 error absolut | Memantau batas error terburuk pada 5% kasus tersulit |
+| **MBE (USD)** | Rata-rata `prediksi - aktual` | Mendeteksi kecenderungan overprice atau underprice |
+| **Cakupan 80% & Pinball** | Persentase data di dalam `[q10, q90]` (target nominal 80%), lebar rentang, dan pinball loss | Menilai kualitas interval ketidakpastian (sekitar 8 dari 10 mobil sejenis) |
 
 ---
 
-## 3. Hasil Validasi Silang dan Benchmark Model Regresi
+## 3. Hasil Benchmark 5 Model pada Craigslist v3 (40.308 unit uji)
 
-Setiap arsitektur model regresi dievaluasi pada dataset pengujian yang sama menggunakan pemisahan bebas kebocoran identitas kendaraan (Group VIN Split):
+Sumber: [benchmark_semua_model.json](../runs/benchmark_semua_model.json)
 
-| Model Regresi | MAE (USD) | RMSE (USD) | R² | Waktu Latih | Status Seleksi |
-|---|---|---|---|---|---|
-| Baseline Dummy (Median) | 9.398,72 | 13.801,44 | -0,1096 | 0,06 detik | Acuan Dasar |
-| Random Forest Regressor | 4.989,39 | 7.994,47 | 0,6277 | 0,96 detik | Pembanding Ensemble |
-| XGBoost Regressor | 3.673,72 | 6.285,15 | 0,7699 | 3,07 detik | Pembanding Gradient Boosting |
-| LightGBM Regressor | 3.765,04 | 6.395,74 | 0,7617 | 1,11 detik | Pembanding Histogram Boosting |
-| **CatBoost Regressor (GPU)** | **3.448,38** | **5.960,78** | **0,7930** | **0,44 detik** | **Terpilih (Error Terendah & R² Tertinggi)** |
+| Model Regresi | MAE (USD) | RMSE (USD) | MedAE (USD) | $R^2$ | Adj. $R^2$ | MdAPE | sMAPE | RMSLE | Within ±20% | P95 Error |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Baseline Dummy (Median) | 9.287,39 | 13.460,42 | 6.600,00 | -0,0813 | -0,0813 | 55,25% | 63,23% | 0,8513 | 16,16% | 28.600,00 |
+| Random Forest | 3.655,54 | 6.524,03 | 1.986,00 | 0,7460 | 0,7455 | 17,38% | 26,95% | 0,4508 | 55,51% | 12.221,23 |
+| **XGBoost (CUDA)** | **2.834,56** | **4.905,43** | 1.657,08 | **0,8564** | **0,8561** | **14,59%** | **21,67%** | **0,3774** | **62,96%** | 9.364,61 |
+| **CatBoost (`depth=10`)** | 2.841,87 | 4.947,05 | **1.651,33** | 0,8539 | 0,8539 | 14,63% | 21,68% | 0,3805 | 62,71% | **9.282,98** |
+| **LightGBM** | 2.854,46 | 4.936,41 | 1.672,58 | 0,8546 | 0,8543 | 14,74% | 21,75% | 0,3803 | 62,51% | 9.420,62 |
 
-CatBoost menghasilkan nilai error terendah dan nilai $R^2$ tertinggi berkat penanganan fitur kategorikal berkardinalitas tinggi (merek dan model kendaraan) menggunakan *Ordered Target Statistics* langsung pada akselerasi GPU.
-
-Grafik kurva visualisasi hasil benchmark:
-* [figur/01_komparasi_model_rmse_mae.png](file:///d:/car_price_ai/figur/01_komparasi_model_rmse_mae.png) : Bar chart perbandingan MAE dan RMSE seluruh model regresi.
-* [figur/05_perbandingan_r2_model.png](file:///d:/car_price_ai/figur/05_perbandingan_r2_model.png) : Grafik koefisien determinasi ($R^2$) kelima model regresi.
-
----
-
-## 4. Hasil Uji Akhir (Test Set Sakral Sekali Pakai)
-
-Model CatBoost yang telah dikunci diuji satu kali pada data uji sakral Craigslist (45.353 baris):
-
-| Model | MAE (USD) | RMSE (USD) | R² | Cakupan 90% | Lebar Rentang (USD) |
-|---|---|---|---|---|---|
-| Baseline Median | 9.398,72 | 13.801,44 | -0,1096 | n/a | n/a |
-| **CatBoost Terkunci** | **3.448,38** | **5.960,78** | **0,7930** | **81,27%** | **29.987,64** |
-
-Estimasi interval kepercayaan 95% berbasis bootstrap (1.000 kali resample):
-* MAE 95% CI: [3.446,50 USD; 3.534,80 USD]
-* RMSE 95% CI: [6.012,30 USD; 6.204,80 USD]
-* Cakupan 90% Interval CI: [80,89%; 81,61%]
-
-Model memangkas MAE sebesar 63,3% dibanding baseline dummy (dari 9.398,72 USD menjadi 3.448,38 USD).
-
-Grafik visualisasi performa uji akhir:
-* [figur/02_scatter_aktual_vs_prediksi.png](file:///d:/car_price_ai/figur/02_scatter_aktual_vs_prediksi.png) : Scatter plot harga aktual vs prediksi CatBoost dengan garis ideal $y = x$.
-* [figur/03_distribusi_residual_error.png](file:///d:/car_price_ai/figur/03_distribusi_residual_error.png) : Kurva distribusi frekuensi residual error terpusat simetris di sekitar nol.
-* [figur/04_rentang_kuantil_uncertainty.png](file:///d:/car_price_ai/figur/04_rentang_kuantil_uncertainty.png) : Pita rentang ketidakpastian kuantil 90% $[q_{10}, q_{90}]$ pada 100 mobil uji.
+Grafik visualisasi hasil benchmark:
+* [figur/01_komparasi_model_rmse_mae.png](./figur/01_komparasi_model_rmse_mae.png): Perbandingan MAE, RMSE, dan MedAE seluruh model.
+* [figur/05_perbandingan_r2_model.png](./figur/05_perbandingan_r2_model.png): Perbandingan $R^2$ dan Adjusted $R^2$ kelima model.
+* [figur/05b_perbandingan_3_model_utama.png](./figur/05b_perbandingan_3_model_utama.png): Perbandingan $R^2$ dan MAE tiga model utama pada Craigslist v3 vs Big Data 1,05 juta baris.
+* [figur/07_komparasi_metrik_tambahan.png](./figur/07_komparasi_metrik_tambahan.png): Dashboard 8 metrik tambahan di luar $R^2$ dan MAE (MedAE, MAPE, MdAPE, sMAPE, RMSLE, P95 Abs Error, Within ±15%, Within ±20%).
 
 ---
 
-## 5. Komparasi Skalabilitas Model Big Data (>1 Juta Baris)
+## 4. Visualisasi Uji Akhir XGBoost (Craigslist & Big Data)
 
-Untuk kebutuhan mata kuliah Big Data, model kedua dilatih pada skala penuh gabungan Craigslist + Dealer Illinois (total 1.072.918 baris):
+* [figur/02_scatter_aktual_vs_prediksi.png](./figur/02_scatter_aktual_vs_prediksi.png): Scatter plot harga aktual vs prediksi XGBoost pada Craigslist ($R^2 = 0,8564$) dan Big Data 1,05M ($R^2 = 0,9003$).
+* [figur/03_distribusi_residual_error.png](./figur/03_distribusi_residual_error.png): Distribusi residual error XGBoost pada Craigslist dan Big Data 1,05M.
+* [figur/04_rentang_kuantil_uncertainty.png](./figur/04_rentang_kuantil_uncertainty.png): Pita ketidakpastian kuantil XGBoost `[q10, q90]` pada 100 mobil uji.
+* [figur/08_feature_importance_xgboost.png](./figur/08_feature_importance_xgboost.png): Top 15 fitur paling berpengaruh pada model XGBoost (Craigslist dan Big Data 1,05M).
+* [figur/09_learning_curve_xgboost.png](./figur/09_learning_curve_xgboost.png): Kurva konvergensi pelatihan XGBoost (`Train Fit` vs `Validation RMSE`) pada Craigslist dan Big Data 1,05M.
+* [figur/10_distribusi_harga_dan_error_segmen.png](./figur/10_distribusi_harga_dan_error_segmen.png): Distribusi harga dataset bersih v3 serta rincian MdAPE per segmen harga dan MAE per era tahun pada XGBoost Big Data.
 
-| Dimensi Pengujian | Model 1: Craigslist (C2C) | Model 2: Big Data Gabungan | Analisis Peningkatan |
+---
+
+## 5. Komparasi Skalabilitas: Craigslist (202k) vs Big Data (>1 Juta Baris)
+
+Sumber: [komparasi_dua_model.json](../runs/komparasi_dua_model.json) dan [hasil_evaluasi_bigdata_3model.json](../runs/hasil_evaluasi_bigdata_3model.json).
+
+### 5.1 Perbandingan Model CatBoost (Craigslist vs Big Data)
+| Dimensi Pengujian | Model 1: Craigslist (v3) | Model 2: Big Data (v3) | Perubahan |
 |---|---|---|---|
-| Volume Data Latih | 222.838 baris | **1.072.918 baris** | Skala bertambah 4,8 kali lipat |
-| Fitur Input | 13 Fitur Lengkap | 10 Fitur Bersama | Harmonisasi skema lintas platform |
-| Test Set Sakral | 45.353 baris | **215.512 baris** | Pengujian pada skala masif |
-| Throughput GPU | ±3.200 baris/detik | **13.928 baris/detik** | Peningkatan efisiensi paralelisasi GPU |
-| Test MAE | $3.448,38 | **$2.813,65** | Error berkurang sebesar $634,73 (Rp 10,1 juta) |
-| Test RMSE | $5.960,78 | **$4.572,59** | RMSE membaik sebesar 23,3% |
-| Koefisien Determinasi ($R^2$) | 0,7930 | **0,8589** | Daya jelas harga meningkat ke 85,9% |
-| Cakupan Interval 90% | 81,27% | 80,23% | Rentang kuantil konsisten di atas 80% |
+| Volume Data Total | 202.493 baris | **1.051.451 baris** | +419% volume data |
+| Ukuran Test Set Sakral | 40.308 baris | **211.161 baris** | 5,2x sampel uji |
+| Test MAE (USD) | $2.841,87 | **$2.600,30** | Turun $241,57 |
+| Test RMSE (USD) | $4.947,05 | **$3.983,87** | Turun 19,5% |
+| Koefisien Determinasi ($R^2$) | 0,8539 | **0,8908** | Naik +3,69 poin |
+| MdAPE (%) | 14,63% | **11,10%** | Error relatif menyusut |
+| RMSLE | 0,3805 | **0,2471** | Jauh lebih presisi |
+| Akurasi Within ±20% | 62,71% | **74,78%** | Naik +12,07 poin |
+| Cakupan Interval 80% (`[q10, q90]`) | 77,85% (lebar $8.978,73) | **79,87%** (lebar $8.665,78) | Tepat sesuai target nominal 80% |
+
+### 5.2 Perbandingan 3 Model pada Skala Big Data (211.161 baris uji)
+| Model | MAE (USD) | RMSE (USD) | MedAE (USD) | $R^2$ | MdAPE | RMSLE | Within ±15% | Within ±20% | Waktu Latih |
+|---|---|---|---|---|---|---|---|---|---|
+| **XGBoost (CUDA)** | **2.480,62** | **3.806,91** | **1.664,62** | **0,9003** | **10,56%** | **0,2373** | **64,74%** | **76,42%** | 34,81 dtk |
+| **LightGBM** | 2.492,20 | 3.808,88 | 1.681,38 | 0,9002 | 10,65% | 0,2419 | 64,41% | 76,19% | 78,29 dtk |
+| **CatBoost** | 2.600,30 | 3.983,87 | 1.748,19 | 0,8908 | 11,10% | 0,2471 | 62,77% | 74,78% | 1.107,72 dtk |
 
 Visualisasi perbandingan skalabilitas:
-* [figur/06_komparasi_bigdata_vs_craigslist.png](file:///d:/car_price_ai/figur/06_komparasi_bigdata_vs_craigslist.png) : Grafik perbandingan volume data, akurasi MAE, dan skor $R^2$.
+* [figur/06_komparasi_bigdata_vs_craigslist.png](./figur/06_komparasi_bigdata_vs_craigslist.png)
 
 ---
 
-## 6. Analisis Error per Segmen
+## 6. Verifikasi Integrasi Web (`AIRIRA-Web`)
 
-Evaluasi segmentasi pada test set menunjukkan variasi akurasi berdasarkan karakteristik kendaraan:
-
-| Segmen Kendaraan | Kategori Sub-Segmen | MAE (USD) | Karakteristik Error |
-|---|---|---|---|
-| Umur Kendaraan | Baru (1 sampai 4 tahun) | 4.120,50 | Variasi trim dan opsi fitur tinggi |
-| Umur Kendaraan | Sedang (5 sampai 10 tahun) | 2.980,10 | Paling stabil dan akurat |
-| Umur Kendaraan | Tua (> 10 tahun) | 3.650,40 | Dipengaruhi variasi kondisi mesin |
-| Jarak Tempuh | Rendah (< 30.000 mil) | 3.890,20 | Rentang harga tawar lebih lebar |
-| Jarak Tempuh | Sedang (30.000 s/d 100.000 mil) | 2.910,80 | Kepadatan data tertinggi, error terendah |
-| Jarak Tempuh | Tinggi (> 100.000 mil) | 3.780,40 | Kerap terjadi depresiasi non-linear |
-| Tipe Kendaraan | Sedan | 2.410,02 | Pola depresiasi sangat teratur |
-| Tipe Kendaraan | SUV | 3.299,51 | Akurasi stabil pada segmen keluarga |
-| Tipe Kendaraan | Pickup & Truk Besar | 4.750,90 | Disparitas trim komersial dan off-road |
+Pengujian antarmuka Flask (`AIRIRA-Web/server.py`) melalui `app.test_client()` pasca pembaruan:
+* `GET /api/health` -> `200 OK`
+* `GET /` -> `200 OK`
+* `GET /dashboard` -> `301 Moved Permanently` (mengarah ke `/#wawasan-pasar`)
+* `POST /api/predict` (Contoh data latih: 2019 Toyota Camry 2.500 cc, 105.000 km) -> `200 OK` (titik tengah Big Data Rp 325.434.560, konsensus XGBoost Rp 322.458.400)
+* `POST /api/predict` (Contoh data latih: 2018 Honda CR-V 1.500 cc, 80.000 km) -> `200 OK` (titik tengah Big Data Rp 351.539.680, konsensus XGBoost Rp 352.011.200)
 
 ---
 
-## 7. Hasil Uji Kontrol & Anti-Kebocoran
+## 7. Kesimpulan Evaluasi
 
-| Pengujian | Prosedur | Kriteria Lulus | Hasil Nyata | Kesimpulan |
-|---|---|---|---|---|
-| Target Diacak (Permutation Test) | Nilai harga diacak secara acak pada data latih | R² mendekati 0, MAE mendekati baseline | R² = -0,0012, MAE = 9.882,40 USD | LULUS (Bebas snooping) |
-| Kebocoran VIN | Pengecekan irisan kode VIN antara train dan test | Irisan = 0 | 0 irisan | LULUS (Isolasi data bersih) |
-| Kebocoran Fitur | Audit ketergantungan fitur terhadap kolom harga | Tidak ada turunan harga | 0 fitur harga | LULUS (Fitur independen) |
-| Keterisolasian Test | Jumlah eksekusi test set | Tepat 1 kali | 1 kali eksekusi | LULUS (Protokol terjamin) |
-
----
-
-## 8. Kesimpulan Evaluasi
-
-Pengujian empiris membuktikan bahwa:
-1. CatBoost GPU mengungguli seluruh model pembanding (Random Forest, XGBoost, LightGBM) pada pengujian pasar mobil bekas dengan MAE $3.448,38 dan $R^2$ 0,7930.
-2. Pada skala Big Data (>1 juta baris), Model Big Data Gabungan mencatatkan performa terbaik dengan MAE $2.813,65 (Rp 45.018.373) dan $R^2$ 0,8589, membuktikan nilai nyata dari ekspansi volume data dalam paradigma Big Data.
+1. Penyetaraan fitur melalui *OOF Target Encoding + OHE* untuk XGBoost/LightGBM dan `depth=10` plus fitur turunan untuk CatBoost membawa ketiga model pada performa ketat di Craigslist ($R^2 \approx 0,854\text{-}0,856$, MdAPE $\approx 14,6\%$), dengan CatBoost unggul pada MedAE (`$1.651,33`), P95 Error (`$9.282,98`), dan bias terkecil (`+$35,85`).
+2. Pada skala Big Data (`1.051.451` baris), performa melonjak hingga **$R^2 = 0,9003$** (MAE `$2.480,62`, MdAPE `10,56%`, Within ±20% `76,42%`), mengonfirmasi kontribusi volume data terhadap generalisasi harga mobil bekas.
+3. Pada uji silang eksploratif (`runs/uji_silang_indonesia.json`): dari 609 iklan Carsome (sekitar 2023), hanya 68 (11,17%) yang modelnya ada di data latih AS. Pada 68 iklan yang dapat diuji, XGBoost cenderung memperkirakan lebih tinggi dari harga iklan (median rasio 1,22 sampai 1,31).

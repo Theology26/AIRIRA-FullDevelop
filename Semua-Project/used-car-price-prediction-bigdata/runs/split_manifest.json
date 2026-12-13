@@ -1,0 +1,16 @@
+{
+  "total_baris": 202493,
+  "n_fit": 138117,
+  "n_val": 24068,
+  "n_test": 40308,
+  "proporsi_fit_pct": 68.21,
+  "proporsi_val_pct": 11.89,
+  "proporsi_test_pct": 19.91,
+  "grup_unik_fit": 88526,
+  "grup_unik_val": 15623,
+  "grup_unik_test": 26038,
+  "irisan_fit_val": 0,
+  "irisan_fit_test": 0,
+  "irisan_val_test": 0,
+  "random_state": 42
+}

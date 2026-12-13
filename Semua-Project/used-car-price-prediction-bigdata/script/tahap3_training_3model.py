@@ -1,245 +1,291 @@
-import os
-import sys
-import time
 import json
-from pathlib import Path
+import time
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GroupShuffleSplit
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from catboost import CatBoostRegressor
 import xgboost as xgb
 import lightgbm as lgb
 
 import config
-from tahap2_fitur import susun_fitur_craigslist, FITUR_KATEGORI_CRAIGSLIST, SEMUA_FITUR_CRAIGSLIST
+from metrik_evaluasi import hitung_metrik_kuantil, hitung_metrik_regresi
+from tahap2_fitur import (
+    FITUR_KATEGORI_CRAIGSLIST,
+    FITUR_NUMERIK_CRAIGSLIST,
+    SEMUA_FITUR_CRAIGSLIST,
+    bagi_data_grup,
+    fit_tabular_preprocessor,
+    hitung_median_fit,
+    simpan_preprocessor_artifacts,
+    susun_fitur_craigslist,
+    tambah_fitur_catboost,
+    transform_tabular_preprocessor,
+)
+
 
 def latih_tiga_model_utama():
     t0_all = time.time()
     folder_model = config.MODEL_CL_DIR
     folder_model.mkdir(parents=True, exist_ok=True)
+    config.RUNS_DIR.mkdir(parents=True, exist_ok=True)
 
-    print("=" * 75)
-    print("TAHAP 3: PELATIHAN 3 MODEL REGRESI UTAMA SESUAI PROPOSAL PBL")
-    print("Model Utama: CatBoost (GPU), XGBoost (GPU), LightGBM")
-    print("Perbandingan hanya mencakup tiga model utama.")
-    print(f"Direktori Simpan Model: {folder_model}")
-    print("=" * 75)
+    print("=" * 80)
+    print("TAHAP 3 (REVISI v3): PELATIHAN 3 MODEL REGRESI UTAMA")
+    print("Model Utama : CatBoost, XGBoost (CUDA), LightGBM")
+    print("Split Data  : GroupShuffleSplit 3-Partisi (Train Fit / Val / Sacred Test)")
+    print("Metrik      : MAE, RMSE, MedAE, R2, Adj R2, MAPE, MdAPE, sMAPE, RMSLE,")
+    print("              P95 Error, Within +/-15% & +/-20%, MBE, Cakupan & Pinball")
+    print("=" * 80)
 
-    # 1. Pemuatan Data Craigslist
+    # 1. Pemuatan Dataset Bersih v3
     jalur_data = config.DATA_CRAIGSLIST
     print(f"\nMembaca dataset: {jalur_data}")
     df = pd.read_parquet(jalur_data)
-    print(f"Total baris data: {len(df):,}")
+    print(f"Total baris data bersih: {len(df):,}")
 
-    X = susun_fitur_craigslist(df)
-    y = df["price"].astype(float).to_numpy()
+    # 2. Pembagian Data Berbasis Grup VIN (Anti-Leakage 3 Partisi)
+    fit_idx, val_idx, test_idx, grup_id, split_info = bagi_data_grup(
+        df, target_col="price", test_size=0.20, val_size=0.15, random_state=42
+    )
+    print(
+        f"Partisi Data -> Fit: {split_info['n_fit']:,} ({split_info['proporsi_fit_pct']}%) | "
+        f"Val: {split_info['n_val']:,} ({split_info['proporsi_val_pct']}%) | "
+        f"Test: {split_info['n_test']:,} ({split_info['proporsi_test_pct']}%)"
+    )
+    print(
+        f"Verifikasi Anti-Leakage -> Irisan Fit-Val={split_info['irisan_fit_val']}, "
+        f"Fit-Test={split_info['irisan_fit_test']}, Val-Test={split_info['irisan_val_test']}"
+    )
 
-    # Identitas grup VIN untuk anti-kebocoran
-    vin_bersih = df["VIN"].fillna("").astype(str)
-    mask = (vin_bersih == "") | (vin_bersih.str.lower() == "nan")
-    fallback = df["manufacturer"].fillna("unknown").astype(str) + "_" + df["model"].fillna("unknown").astype(str) + "_" + df["year"].fillna(2010).astype(str)
-    vin_bersih[mask] = fallback[mask]
-    grup_id = vin_bersih.to_numpy()
+    with open(config.RUNS_DIR / "split_manifest.json", "w", encoding="utf-8") as f:
+        json.dump(split_info, f, indent=2)
 
-    # Split 80% Train, 20% Test
-    gss = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=42)
-    train_idx, test_idx = next(gss.split(X, y, groups=grup_id))
+    # 3. Penyusunan Fitur & Imputasi Median Khusus dari Train Fit
+    medians = hitung_median_fit(df.iloc[fit_idx], FITUR_NUMERIK_CRAIGSLIST)
+    X_fit = susun_fitur_craigslist(df.iloc[fit_idx], median_train=medians)
+    X_val = susun_fitur_craigslist(df.iloc[val_idx], median_train=medians)
+    X_test = susun_fitur_craigslist(df.iloc[test_idx], median_train=medians)
 
-    X_train, y_train = X.iloc[train_idx].copy(), y[train_idx]
-    X_test, y_test = X.iloc[test_idx].copy(), y[test_idx]
+    y_fit = df.iloc[fit_idx]["price"].astype(float).to_numpy()
+    y_val = df.iloc[val_idx]["price"].astype(float).to_numpy()
+    y_test = df.iloc[test_idx]["price"].astype(float).to_numpy()
 
-    # Split Train menjadi Fit (85%) dan Kalibrasi (15%)
-    gss_cal = GroupShuffleSplit(n_splits=1, test_size=0.15, random_state=42)
-    fit_idx, cal_idx = next(gss_cal.split(X_train, y_train, groups=grup_id[train_idx]))
+    # 4. Preprocessing Tabular (OOF GroupKFold Target Encoding + Frequency + OHE) untuk XGBoost & LightGBM
+    print("\nMenyiapkan preprocessing tabular bebas kebocoran (OOF Target Encoding + OHE)...")
+    X_fit_mat, artifacts = fit_tabular_preprocessor(X_fit, y_fit, grup_id[fit_idx], smooth=20.0, n_splits=5)
+    artifacts["medians"] = medians
+    artifacts["catboost_pakai_turunan"] = True
+    X_val_mat = transform_tabular_preprocessor(X_val, artifacts)
+    X_test_mat = transform_tabular_preprocessor(X_test, artifacts)
+    simpan_preprocessor_artifacts(artifacts, folder_model / "preprocessor_artifacts.json")
+    print(f"Dimensi matriks fitur tabular: {X_fit_mat.shape[1]} kolom")
 
-    X_fit, y_fit = X_train.iloc[fit_idx].copy(), y_train[fit_idx]
-    X_cal, y_cal = X_train.iloc[cal_idx].copy(), y_train[cal_idx]
-
-    print(f"Set Latih Fit  : {len(X_fit):,} baris")
-    print(f"Set Kalibrasi  : {len(X_cal):,} baris")
-    print(f"Set Uji Sakral : {len(X_test):,} baris")
-
-    # Encoding kategori terpadu untuk XGBoost dan LightGBM
-    print("\nMenyiapkan encoding kategori terpadu...")
-    X_fit_enc = X_fit.copy()
-    X_cal_enc = X_cal.copy()
-    X_test_enc = X_test.copy()
-    peta_kategori = {}
-
-    for col in FITUR_KATEGORI_CRAIGSLIST:
-        kategori = X_fit_enc[col].astype(str).unique()
-        peta_kategori[col] = {nilai: int(indeks) for indeks, nilai in enumerate(kategori)}
-        X_fit_enc[col] = X_fit_enc[col].astype(str).map(peta_kategori[col]).fillna(9999).astype(int)
-        X_cal_enc[col] = X_cal_enc[col].astype(str).map(peta_kategori[col]).fillna(9999).astype(int)
-        X_test_enc[col] = X_test_enc[col].astype(str).map(peta_kategori[col]).fillna(9999).astype(int)
+    X_fit_cb = tambah_fitur_catboost(X_fit)
+    X_val_cb = tambah_fitur_catboost(X_val)
+    X_test_cb = tambah_fitur_catboost(X_test)
+    cats_cb = FITUR_KATEGORI_CRAIGSLIST + ["brand_model"]
 
     hasil_evaluasi = {}
+    hasil_validasi = {}
 
     # ==========================================================================
-    # MODEL UTAMA 1: CATBOOST (GPU) + ESTIMASI HARGA PAS, TERENDAH & TERTINGGI
+    # MODEL 1: CATBOOST REGRESSOR (Depth 10 + Fitur Turunan + Early Stopping)
     # ==========================================================================
-    print("\n" + "-" * 70)
-    print("[1/3] Melatih MODEL UTAMA 1: CatBoost Regressor di GPU...")
-    print("-" * 70)
-    params_cb = {
-        "iterations": 800,
+    print("\n" + "-" * 80)
+    print("[1/3] Melatih MODEL UTAMA 1: CatBoost Regressor (Depth 10 + Early Stopping)...")
+    print("-" * 80)
+    params_cb_mean = {
+        "iterations": 2000,
         "depth": 10,
         "learning_rate": 0.05,
         "l2_leaf_reg": 1,
         "random_seed": 42,
-        "verbose": 200,
-        "cat_features": FITUR_KATEGORI_CRAIGSLIST
+        "thread_count": -1,
+        "early_stopping_rounds": 100,
+        "verbose": 250,
+        "cat_features": cats_cb,
     }
-
     t0 = time.time()
-    try:
-        cb_mean = CatBoostRegressor(loss_function="RMSE", task_type="GPU", **params_cb)
-        cb_mean.fit(X_fit, y_fit, eval_set=(X_cal, y_cal), verbose=200)
-    except Exception:
-        cb_mean = CatBoostRegressor(loss_function="RMSE", **params_cb)
-        cb_mean.fit(X_fit, y_fit, eval_set=(X_cal, y_cal), verbose=200)
-
+    cb_mean = CatBoostRegressor(loss_function="RMSE", **params_cb_mean)
+    cb_mean.fit(X_fit_cb, y_fit, eval_set=(X_val_cb, y_val), use_best_model=True)
     cb_mean.save_model(str(folder_model / "catboost_mean.cbm"))
     waktu_cb = time.time() - t0
 
-    # Latih kuantil q10 (Harga Terendah) dan q90 (Harga Tertinggi)
-    print("Melatih CatBoost Kuantil q10 (Harga Terendah) di GPU...")
-    try:
-        cb_q10 = CatBoostRegressor(loss_function="Quantile:alpha=0.10", task_type="GPU", **params_cb)
-        cb_q10.fit(X_fit, y_fit, verbose=False)
-    except Exception:
-        cb_q10 = CatBoostRegressor(loss_function="Quantile:alpha=0.10", **params_cb)
-        cb_q10.fit(X_fit, y_fit, verbose=200)
+    params_cb_q = {
+        "iterations": 1000,
+        "depth": 8,
+        "learning_rate": 0.06,
+        "l2_leaf_reg": 2,
+        "random_seed": 42,
+        "thread_count": -1,
+        "early_stopping_rounds": 80,
+        "verbose": 250,
+        "cat_features": cats_cb,
+    }
+    print("Melatih CatBoost Kuantil q10...")
+    cb_q10 = CatBoostRegressor(loss_function="Quantile:alpha=0.10", **params_cb_q)
+    cb_q10.fit(X_fit_cb, y_fit, eval_set=(X_val_cb, y_val), use_best_model=True)
     cb_q10.save_model(str(folder_model / "catboost_q10.cbm"))
 
-    print("Melatih CatBoost Kuantil q90 (Harga Tertinggi) di GPU...")
-    try:
-        cb_q90 = CatBoostRegressor(loss_function="Quantile:alpha=0.90", task_type="GPU", **params_cb)
-        cb_q90.fit(X_fit, y_fit, verbose=False)
-    except Exception:
-        cb_q90 = CatBoostRegressor(loss_function="Quantile:alpha=0.90", **params_cb)
-        cb_q90.fit(X_fit, y_fit, verbose=200)
+    print("Melatih CatBoost Kuantil q90...")
+    cb_q90 = CatBoostRegressor(loss_function="Quantile:alpha=0.90", **params_cb_q)
+    cb_q90.fit(X_fit_cb, y_fit, eval_set=(X_val_cb, y_val), use_best_model=True)
     cb_q90.save_model(str(folder_model / "catboost_q90.cbm"))
 
-    pred_cb = cb_mean.predict(X_test)
-    pred_q10 = cb_q10.predict(X_test)
-    pred_q90 = cb_q90.predict(X_test)
-    q10_bersih = np.minimum(pred_q10, pred_q90)
-    q90_bersih = np.maximum(pred_q10, pred_q90)
+    val_pred_cb = cb_mean.predict(X_val_cb)
+    test_pred_cb = cb_mean.predict(X_test_cb)
+    test_q10 = cb_q10.predict(X_test_cb)
+    test_q90 = cb_q90.predict(X_test_cb)
 
-    mae_cb = float(mean_absolute_error(y_test, pred_cb))
-    rmse_cb = float(np.sqrt(mean_squared_error(y_test, pred_cb)))
-    r2_cb = float(r2_score(y_test, pred_cb))
-    cov_cb = float(np.mean((y_test >= q10_bersih) & (y_test <= q90_bersih)) * 100)
+    met_val_cb = hitung_metrik_regresi(y_val, val_pred_cb, n_features=X_fit_cb.shape[1])
+    met_test_cb = hitung_metrik_regresi(y_test, test_pred_cb, n_features=X_fit_cb.shape[1])
+    met_q_cb = hitung_metrik_kuantil(y_test, test_q10, test_q90)
 
+    hasil_validasi["CatBoost"] = met_val_cb
     hasil_evaluasi["CatBoost"] = {
-        "mae": round(mae_cb, 2),
-        "rmse": round(rmse_cb, 2),
-        "r2": round(r2_cb, 4),
-        "cakupan_90": round(cov_cb, 2),
+        **met_test_cb,
+        **met_q_cb,
+        "best_iteration": int(cb_mean.get_best_iteration()),
         "waktu_detik": round(waktu_cb, 2),
-        "tipe": "Ordered Boosting (GPU)"
+        "tipe": "Ordered Boosting Depth 10 (CPU Multi-Thread)",
+        "parameter": {"iterations": 2000, "depth": 10, "learning_rate": 0.05, "l2_leaf_reg": 1},
     }
-    print(f"CatBoost Selesai -> MAE: ${mae_cb:,.2f} | RMSE: ${rmse_cb:,.2f} | R2: {r2_cb:.4f} | Cakupan: {cov_cb:.2f}%")
+    print(
+        f"CatBoost Test -> MAE: ${met_test_cb['mae']:,.2f} | RMSE: ${met_test_cb['rmse']:,.2f} | "
+        f"R2: {met_test_cb['r2']:.4f} | MdAPE: {met_test_cb['mdape_pct']:.2f}% | "
+        f"RMSLE: {met_test_cb['rmsle']:.4f} | Within 20%: {met_test_cb['within_20_pct']:.2f}% | "
+        f"Cakupan 90%: {met_q_cb['cakupan_90']:.2f}%"
+    )
 
     # ==========================================================================
-    # MODEL UTAMA 2: XGBOOST (GPU / CUDA)
+    # MODEL 2: XGBOOST REGRESSOR (CUDA + OOF Target Encoding + OHE)
     # ==========================================================================
-    print("\n" + "-" * 70)
-    print("[2/3] Melatih MODEL UTAMA 2: XGBoost Regressor di GPU...")
-    print("-" * 70)
+    print("\n" + "-" * 80)
+    print("[2/3] Melatih MODEL UTAMA 2: XGBoost Regressor (Tuned + Early Stopping)...")
+    print("-" * 80)
+    xgb_params = {
+        "n_estimators": 2500,
+        "max_depth": 10,
+        "learning_rate": 0.03,
+        "subsample": 0.85,
+        "colsample_bytree": 0.75,
+        "min_child_weight": 5,
+        "reg_lambda": 3.0,
+        "tree_method": "hist",
+        "early_stopping_rounds": 100,
+        "random_state": 42,
+    }
     t0 = time.time()
     try:
-        model_xgb = xgb.XGBRegressor(
-            n_estimators=400,
-            max_depth=8,
-            learning_rate=0.08,
-            tree_method="hist",
-            device="cuda",
-            random_state=42
-        )
-        model_xgb.fit(X_fit_enc, y_fit, eval_set=[(X_cal_enc, y_cal)], verbose=False)
+        model_xgb = xgb.XGBRegressor(device="cuda", **xgb_params)
+        model_xgb.fit(X_fit_mat, y_fit, eval_set=[(X_val_mat, y_val)], verbose=False)
+        xgb_tipe = "Histogram Gradient Boosting (CUDA + OOF TE/OHE)"
     except Exception:
-        model_xgb = xgb.XGBRegressor(
-            n_estimators=400,
-            max_depth=8,
-            learning_rate=0.08,
-            tree_method="hist",
-            random_state=42
-        )
-        model_xgb.fit(X_fit_enc, y_fit, eval_set=[(X_cal_enc, y_cal)], verbose=False)
+        model_xgb = xgb.XGBRegressor(n_jobs=-1, **xgb_params)
+        model_xgb.fit(X_fit_mat, y_fit, eval_set=[(X_val_mat, y_val)], verbose=False)
+        xgb_tipe = "Histogram Gradient Boosting (CPU + OOF TE/OHE)"
 
     waktu_xgb = time.time() - t0
     model_xgb.save_model(str(folder_model / "xgboost_model.json"))
 
-    pred_xgb = model_xgb.predict(X_test_enc)
-    mae_xgb = float(mean_absolute_error(y_test, pred_xgb))
-    rmse_xgb = float(np.sqrt(mean_squared_error(y_test, pred_xgb)))
-    r2_xgb = float(r2_score(y_test, pred_xgb))
+    val_pred_xgb = model_xgb.predict(X_val_mat)
+    test_pred_xgb = model_xgb.predict(X_test_mat)
+    met_val_xgb = hitung_metrik_regresi(y_val, val_pred_xgb, n_features=X_fit_mat.shape[1])
+    met_test_xgb = hitung_metrik_regresi(y_test, test_pred_xgb, n_features=X_fit_mat.shape[1])
 
+    hasil_validasi["XGBoost"] = met_val_xgb
     hasil_evaluasi["XGBoost"] = {
-        "mae": round(mae_xgb, 2),
-        "rmse": round(rmse_xgb, 2),
-        "r2": round(r2_xgb, 4),
+        **met_test_xgb,
         "cakupan_90": "N/A",
+        "best_iteration": int(model_xgb.best_iteration),
         "waktu_detik": round(waktu_xgb, 2),
-        "tipe": "Histogram Gradient Boosting (GPU)"
+        "tipe": xgb_tipe,
+        "parameter": {k: v for k, v in xgb_params.items() if k not in {"tree_method", "early_stopping_rounds", "random_state"}},
     }
-    print(f"XGBoost Selesai  -> MAE: ${mae_xgb:,.2f} | RMSE: ${rmse_xgb:,.2f} | R2: {r2_xgb:.4f}")
-
-    # ==========================================================================
-    # MODEL UTAMA 3: LIGHTGBM REGRESSOR
-    # ==========================================================================
-    print("\n" + "-" * 70)
-    print("[3/3] Melatih MODEL UTAMA 3: LightGBM Regressor...")
-    print("-" * 70)
-    t0 = time.time()
-    model_lgb = lgb.LGBMRegressor(
-        n_estimators=400,
-        max_depth=8,
-        learning_rate=0.08,
-        num_leaves=63,
-        random_state=42,
-        verbosity=-1
+    print(
+        f"XGBoost Test  -> MAE: ${met_test_xgb['mae']:,.2f} | RMSE: ${met_test_xgb['rmse']:,.2f} | "
+        f"R2: {met_test_xgb['r2']:.4f} | MdAPE: {met_test_xgb['mdape_pct']:.2f}% | "
+        f"RMSLE: {met_test_xgb['rmsle']:.4f} | Within 20%: {met_test_xgb['within_20_pct']:.2f}%"
     )
-    model_lgb.fit(X_fit_enc, y_fit)
-    waktu_lgb = time.time() - t0
 
-    model_lgb.booster_.save_model(str(folder_model / "lightgbm_model.txt"))
-    with open(folder_model / "peta_kategori.json", "w", encoding="utf-8") as f:
-        json.dump(peta_kategori, f, ensure_ascii=False)
-
-    pred_lgb = model_lgb.predict(X_test_enc)
-    mae_lgb = float(mean_absolute_error(y_test, pred_lgb))
-    rmse_lgb = float(np.sqrt(mean_squared_error(y_test, pred_lgb)))
-    r2_lgb = float(r2_score(y_test, pred_lgb))
-
-    hasil_evaluasi["LightGBM"] = {
-        "mae": round(mae_lgb, 2),
-        "rmse": round(rmse_lgb, 2),
-        "r2": round(r2_lgb, 4),
-        "cakupan_90": "N/A",
-        "waktu_detik": round(waktu_lgb, 2),
-        "tipe": "Histogram Gradient Boosting"
+    # ==========================================================================
+    # MODEL 3: LIGHTGBM REGRESSOR (Tuned + OOF Target Encoding + OHE)
+    # ==========================================================================
+    print("\n" + "-" * 80)
+    print("[3/3] Melatih MODEL UTAMA 3: LightGBM Regressor (Tuned + Early Stopping)...")
+    print("-" * 80)
+    lgb_params = {
+        "n_estimators": 2500,
+        "num_leaves": 255,
+        "max_depth": 12,
+        "learning_rate": 0.03,
+        "subsample": 0.85,
+        "subsample_freq": 1,
+        "colsample_bytree": 0.75,
+        "min_child_samples": 25,
+        "reg_lambda": 5.0,
+        "random_state": 42,
+        "n_jobs": -1,
+        "verbosity": -1,
     }
-    print(f"LightGBM Selesai -> MAE: ${mae_lgb:,.2f} | RMSE: ${rmse_lgb:,.2f} | R2: {r2_lgb:.4f}")
+    t0 = time.time()
+    model_lgb = lgb.LGBMRegressor(**lgb_params)
+    model_lgb.fit(
+        X_fit_mat,
+        y_fit,
+        eval_set=[(X_val_mat, y_val)],
+        callbacks=[lgb.early_stopping(100, verbose=False)],
+    )
+    waktu_lgb = time.time() - t0
+    model_lgb.booster_.save_model(str(folder_model / "lightgbm_model.txt"))
 
-    # Simpan laporan JSON
-    with open(folder_model / "hasil_evaluasi_3model.json", "w") as f:
+    val_pred_lgb = model_lgb.predict(X_val_mat)
+    test_pred_lgb = model_lgb.predict(X_test_mat)
+    met_val_lgb = hitung_metrik_regresi(y_val, val_pred_lgb, n_features=X_fit_mat.shape[1])
+    met_test_lgb = hitung_metrik_regresi(y_test, test_pred_lgb, n_features=X_fit_mat.shape[1])
+
+    hasil_validasi["LightGBM"] = met_val_lgb
+    hasil_evaluasi["LightGBM"] = {
+        **met_test_lgb,
+        "cakupan_90": "N/A",
+        "best_iteration": int(model_lgb.best_iteration_),
+        "waktu_detik": round(waktu_lgb, 2),
+        "tipe": "Leaf-wise Histogram Boosting (OOF TE/OHE)",
+        "parameter": {k: v for k, v in lgb_params.items() if k not in {"random_state", "n_jobs", "verbosity"}},
+    }
+    print(
+        f"LightGBM Test -> MAE: ${met_test_lgb['mae']:,.2f} | RMSE: ${met_test_lgb['rmse']:,.2f} | "
+        f"R2: {met_test_lgb['r2']:.4f} | MdAPE: {met_test_lgb['mdape_pct']:.2f}% | "
+        f"RMSLE: {met_test_lgb['rmsle']:.4f} | Within 20%: {met_test_lgb['within_20_pct']:.2f}%"
+    )
+
+    # Simpan laporan lengkap
+    laporan_lengkap = {
+        "dataset": str(jalur_data.name),
+        "split": split_info,
+        "validasi": hasil_validasi,
+        "test": hasil_evaluasi,
+    }
+    with open(folder_model / "hasil_evaluasi_3model.json", "w", encoding="utf-8") as f:
         json.dump(hasil_evaluasi, f, indent=2)
+    with open(config.RUNS_DIR / "hasil_evaluasi_3model_lengkap.json", "w", encoding="utf-8") as f:
+        json.dump(laporan_lengkap, f, indent=2)
 
-    # Cetak tabel perbandingan utama
+    cols_tampil = [
+        "mae", "rmse", "medae", "r2", "adj_r2",
+        "mape_pct", "mdape_pct", "smape_pct", "rmsle",
+        "within_15_pct", "within_20_pct", "p95_error", "mbe", "waktu_detik",
+    ]
     df_tabel = pd.DataFrame(hasil_evaluasi).T
-    print("\n" + "=" * 75)
-    print("TABEL PERBANDINGAN TIGA MODEL UTAMA (PROPOSAL PBL KELAS LA20)")
-    print("=" * 75)
-    print(df_tabel[["mae", "rmse", "r2", "cakupan_90", "waktu_detik", "tipe"]].to_string())
-    print("=" * 75)
+    print("\n" + "=" * 80)
+    print("TABEL EVALUASI LENGKAP TIGA MODEL UTAMA PADA SACRED TEST SET")
+    print("=" * 80)
+    print(df_tabel[cols_tampil].to_string())
+    print("=" * 80)
 
     durasi_total = time.time() - t0_all
-    print(f"\nSeluruh pelatihan 3 model selesai dalam {durasi_total:.1f} detik.")
+    print(f"\nSeluruh pelatihan & evaluasi 3 model selesai dalam {durasi_total:.1f} detik.")
     return hasil_evaluasi
+
 
 if __name__ == "__main__":
     latih_tiga_model_utama()

@@ -1,173 +1,212 @@
-import os
-import sys
-import time
 import json
-from pathlib import Path
+import time
 import numpy as np
 import pandas as pd
 from catboost import CatBoostRegressor
-from sklearn.model_selection import GroupShuffleSplit
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+import xgboost as xgb
+import lightgbm as lgb
 
 import config
-from tahap2_fitur import FITUR_KATEGORI_BIGDATA, susun_fitur_bigdata
+from metrik_evaluasi import hitung_metrik_kuantil, hitung_metrik_regresi
+from tahap2_fitur import (
+    FITUR_KATEGORI_BIGDATA,
+    FITUR_KATEGORI_LOW_BIGDATA,
+    FITUR_NUMERIK_BIGDATA,
+    bagi_data_grup,
+    fit_tabular_preprocessor,
+    hitung_median_fit,
+    simpan_preprocessor_artifacts,
+    susun_fitur_bigdata,
+    tambah_fitur_catboost,
+    transform_tabular_preprocessor,
+)
+
 
 def latih_model_bigdata():
     t0_total = time.time()
-    folder_model = Path("hasil/model_bigdata")
+    folder_model = config.MODEL_BD_DIR
     folder_model.mkdir(parents=True, exist_ok=True)
+    config.RUNS_DIR.mkdir(parents=True, exist_ok=True)
 
-    print("=" * 70)
-    print("TAHAP 3: PELATIHAN MODEL 2 (BIG DATA SKALA PENUH >1 JUTA BARIS)")
+    print("=" * 80)
+    print("TAHAP 3 (REVISI v3): PELATIHAN & KOMPARASI 3 MODEL BIG DATA (>1 JUTA BARIS)")
     print(f"Direktori Penyimpanan Model: {folder_model}")
-    print("=" * 70)
+    print("=" * 80)
 
-    jalur_data = os.path.join(config.HASIL_DIR, "bigdata_1juta.parquet")
+    jalur_data = config.DATA_BIGDATA
     print(f"Membaca dataset Big Data: {jalur_data}")
     df = pd.read_parquet(jalur_data)
-    total_baris = len(df)
-    print(f"Total baris data Big Data: {total_baris:,}")
+    print(f"Total baris data Big Data: {len(df):,}")
 
-    # Susun 10 Fitur Bersama
-    print("\nMenyusun 10 fitur bersama...")
-    X = susun_fitur_bigdata(df)
-    y = df["price"].astype(float).to_numpy()
+    fit_idx, val_idx, test_idx, grup_id, split_info = bagi_data_grup(
+        df, target_col="price", test_size=0.20, val_size=0.10, random_state=42
+    )
+    print(
+        f"Partisi Big Data -> Fit: {split_info['n_fit']:,} | Val: {split_info['n_val']:,} | "
+        f"Test: {split_info['n_test']:,} | Irisan Fit-Test={split_info['irisan_fit_test']}"
+    )
 
-    # Identitas grup VIN untuk anti-kebocoran
-    vin_bersih = df["VIN"].fillna("").astype(str)
-    mask_kosong = (vin_bersih == "") | (vin_bersih.str.lower() == "nan") | (vin_bersih.str.lower() == "none")
-    fallback_id = df["manufacturer"].fillna("unknown").astype(str) + "_" + df["model"].fillna("unknown").astype(str) + "_" + df["year"].fillna(2015).astype(str)
-    vin_bersih[mask_kosong] = fallback_id[mask_kosong]
-    grup_id = vin_bersih.to_numpy()
+    medians = hitung_median_fit(df.iloc[fit_idx], FITUR_NUMERIK_BIGDATA)
+    X_fit = susun_fitur_bigdata(df.iloc[fit_idx], median_train=medians, sertakan_flag_hilang=True)
+    X_val = susun_fitur_bigdata(df.iloc[val_idx], median_train=medians, sertakan_flag_hilang=True)
+    X_test = susun_fitur_bigdata(df.iloc[test_idx], median_train=medians, sertakan_flag_hilang=True)
 
-    # Split Train 80% dan Test 20%
-    print("Melakukan GroupShuffleSplit (Train 80% / Test 20%)...")
-    gss = GroupShuffleSplit(n_splits=1, test_size=0.20, random_state=42)
-    train_idx, test_idx = next(gss.split(X, y, groups=grup_id))
+    y_fit = df.iloc[fit_idx]["price"].astype(float).to_numpy()
+    y_val = df.iloc[val_idx]["price"].astype(float).to_numpy()
+    y_test = df.iloc[test_idx]["price"].astype(float).to_numpy()
 
-    X_train, y_train = X.iloc[train_idx].copy(), y[train_idx]
-    X_test, y_test = X.iloc[test_idx].copy(), y[test_idx]
+    # Preprocessing tabular untuk XGBoost & LightGBM pada skala Big Data
+    print("\nMenyiapkan preprocessing tabular Big Data (OOF Target Encoding + OHE)...")
+    X_fit_mat, artifacts = fit_tabular_preprocessor(
+        X_fit,
+        y_fit,
+        grup_id[fit_idx],
+        low_card_cols=FITUR_KATEGORI_LOW_BIGDATA,
+        extra_num_cols=["odometer_missing"],
+        smooth=20.0,
+        n_splits=5,
+    )
+    artifacts["medians"] = medians
+    artifacts["pakai_flag_missing"] = True
+    X_val_mat = transform_tabular_preprocessor(X_val, artifacts)
+    X_test_mat = transform_tabular_preprocessor(X_test, artifacts)
+    simpan_preprocessor_artifacts(artifacts, folder_model / "preprocessor_artifacts.json")
 
-    # Bagi Train menjadi Fit (90%) dan Kalibrasi (10%)
-    gss_cal = GroupShuffleSplit(n_splits=1, test_size=0.10, random_state=42)
-    fit_idx, cal_idx = next(gss_cal.split(X_train, y_train, groups=grup_id[train_idx]))
+    X_fit_cb = tambah_fitur_catboost(X_fit)
+    X_val_cb = tambah_fitur_catboost(X_val)
+    X_test_cb = tambah_fitur_catboost(X_test)
+    cats_cb = FITUR_KATEGORI_BIGDATA + ["brand_model"]
 
-    X_fit, y_fit = X_train.iloc[fit_idx].copy(), y_train[fit_idx]
-    X_cal, y_cal = X_train.iloc[cal_idx].copy(), y_train[cal_idx]
-
-    print(f"Set Latih Fit  : {len(X_fit):,} baris")
-    print(f"Set Kalibrasi  : {len(X_cal):,} baris")
-    print(f"Set Uji Sakral : {len(X_test):,} baris")
-
-    # Hyperparameter Big Data di GPU (Depth 8, LR 0.08, Iterasi 600)
-    params_bigdata = {
-        "iterations": 600,
+    # 1. CatBoost Big Data
+    params_mean = {
+        "iterations": 800,
         "depth": 8,
         "learning_rate": 0.08,
+        "l2_leaf_reg": 2,
+        "random_seed": 42,
+        "thread_count": -1,
+        "early_stopping_rounds": 60,
+        "verbose": 200,
+        "cat_features": cats_cb,
+    }
+    print("\n--- [1/3] Melatih CatBoost Big Data (RMSE) ---")
+    t0 = time.time()
+    model_mean = CatBoostRegressor(loss_function="RMSE", **params_mean)
+    model_mean.fit(X_fit_cb, y_fit, eval_set=(X_val_cb, y_val), use_best_model=True)
+    model_mean.save_model(str(folder_model / "catboost_mean.cbm"))
+    durasi_cb = time.time() - t0
+
+    params_q = {
+        "iterations": 400,
+        "depth": 7,
+        "learning_rate": 0.09,
         "l2_leaf_reg": 3,
         "random_seed": 42,
-        "verbose": 100,
-        "cat_features": FITUR_KATEGORI_BIGDATA
+        "thread_count": -1,
+        "early_stopping_rounds": 40,
+        "verbose": 200,
+        "cat_features": cats_cb,
     }
+    print("Melatih CatBoost Kuantil q10 & q90 Big Data...")
+    model_q10 = CatBoostRegressor(loss_function="Quantile:alpha=0.10", **params_q)
+    model_q10.fit(X_fit_cb, y_fit, eval_set=(X_val_cb, y_val), use_best_model=True)
+    model_q10.save_model(str(folder_model / "catboost_q10.cbm"))
 
-    # 1. Model Titik Tengah (RMSE)
-    print("\n--- Melatih Model Titik Tengah Big Data (CatBoost RMSE) di GPU ---")
+    model_q90 = CatBoostRegressor(loss_function="Quantile:alpha=0.90", **params_q)
+    model_q90.fit(X_fit_cb, y_fit, eval_set=(X_val_cb, y_val), use_best_model=True)
+    model_q90.save_model(str(folder_model / "catboost_q90.cbm"))
+
+    pred_cb = model_mean.predict(X_test_cb)
+    pred_q10 = model_q10.predict(X_test_cb)
+    pred_q90 = model_q90.predict(X_test_cb)
+    met_cb = hitung_metrik_regresi(y_test, pred_cb, n_features=X_fit_cb.shape[1])
+    met_q = hitung_metrik_kuantil(y_test, pred_q10, pred_q90)
+
+    # 2. XGBoost Big Data
+    print("\n--- [2/3] Melatih XGBoost Big Data (CUDA + OOF TE/OHE) ---")
     t0 = time.time()
+    xgb_params = {
+        "n_estimators": 1500,
+        "max_depth": 9,
+        "learning_rate": 0.05,
+        "subsample": 0.85,
+        "colsample_bytree": 0.80,
+        "tree_method": "hist",
+        "early_stopping_rounds": 80,
+        "random_state": 42,
+    }
     try:
-        model_mean = CatBoostRegressor(loss_function="RMSE", task_type="GPU", **params_bigdata)
-        model_mean.fit(X_fit, y_fit, eval_set=(X_cal, y_cal), verbose=100)
-    except Exception as e:
-        print(f"GPU fallback ke CPU: {e}")
-        model_mean = CatBoostRegressor(loss_function="RMSE", **params_bigdata)
-        model_mean.fit(X_fit, y_fit, eval_set=(X_cal, y_cal), verbose=100)
-
-    jalur_mean = folder_model / "catboost_mean.cbm"
-    model_mean.save_model(str(jalur_mean))
-    durasi_mean = time.time() - t0
-    print(f"Model titik tengah Big Data tersimpan: {jalur_mean} ({durasi_mean:.1f} detik)")
-
-    # 2. Model Kuantil Bawah (q10)
-    print("\n--- Melatih Model Kuantil Bawah (q10) di GPU ---")
-    t0 = time.time()
-    try:
-        model_q10 = CatBoostRegressor(loss_function="Quantile:alpha=0.10", task_type="GPU", **params_bigdata)
-        model_q10.fit(X_fit, y_fit, verbose=False)
+        model_xgb = xgb.XGBRegressor(device="cuda", **xgb_params)
+        model_xgb.fit(X_fit_mat, y_fit, eval_set=[(X_val_mat, y_val)], verbose=False)
     except Exception:
-        model_q10 = CatBoostRegressor(loss_function="Quantile:alpha=0.10", **params_bigdata)
-        model_q10.fit(X_fit, y_fit, verbose=100)
+        model_xgb = xgb.XGBRegressor(n_jobs=-1, **xgb_params)
+        model_xgb.fit(X_fit_mat, y_fit, eval_set=[(X_val_mat, y_val)], verbose=False)
+    durasi_xgb = time.time() - t0
+    model_xgb.save_model(str(folder_model / "xgboost_model.json"))
+    pred_xgb = model_xgb.predict(X_test_mat)
+    met_xgb = hitung_metrik_regresi(y_test, pred_xgb, n_features=X_fit_mat.shape[1])
 
-    jalur_q10 = folder_model / "catboost_q10.cbm"
-    model_q10.save_model(str(jalur_q10))
-    durasi_q10 = time.time() - t0
-    print(f"Model kuantil q10 Big Data tersimpan: {jalur_q10} ({durasi_q10:.1f} detik)")
-
-    # 3. Model Kuantil Atas (q90)
-    print("\n--- Melatih Model Kuantil Atas (q90) di GPU ---")
+    # 3. LightGBM Big Data
+    print("\n--- [3/3] Melatih LightGBM Big Data (OOF TE/OHE) ---")
     t0 = time.time()
-    try:
-        model_q90 = CatBoostRegressor(loss_function="Quantile:alpha=0.90", task_type="GPU", **params_bigdata)
-        model_q90.fit(X_fit, y_fit, verbose=False)
-    except Exception:
-        model_q90 = CatBoostRegressor(loss_function="Quantile:alpha=0.90", **params_bigdata)
-        model_q90.fit(X_fit, y_fit, verbose=100)
+    model_lgb = lgb.LGBMRegressor(
+        n_estimators=1500,
+        num_leaves=127,
+        max_depth=10,
+        learning_rate=0.05,
+        subsample=0.85,
+        subsample_freq=1,
+        colsample_bytree=0.80,
+        random_state=42,
+        n_jobs=-1,
+        verbosity=-1,
+    )
+    model_lgb.fit(
+        X_fit_mat,
+        y_fit,
+        eval_set=[(X_val_mat, y_val)],
+        callbacks=[lgb.early_stopping(80, verbose=False)],
+    )
+    durasi_lgb = time.time() - t0
+    model_lgb.booster_.save_model(str(folder_model / "lightgbm_model.txt"))
+    pred_lgb = model_lgb.predict(X_test_mat)
+    met_lgb = hitung_metrik_regresi(y_test, pred_lgb, n_features=X_fit_mat.shape[1])
 
-    jalur_q90 = folder_model / "catboost_q90.cbm"
-    model_q90.save_model(str(jalur_q90))
-    durasi_q90 = time.time() - t0
-    print(f"Model kuantil q90 Big Data tersimpan: {jalur_q90} ({durasi_q90:.1f} detik)")
+    hasil_3model = {
+        "CatBoost": {**met_cb, **met_q, "waktu_detik": round(durasi_cb, 2)},
+        "XGBoost": {**met_xgb, "cakupan_90": "N/A", "waktu_detik": round(durasi_xgb, 2)},
+        "LightGBM": {**met_lgb, "cakupan_90": "N/A", "waktu_detik": round(durasi_lgb, 2)},
+    }
+    with open(folder_model / "hasil_evaluasi_3model.json", "w", encoding="utf-8") as f:
+        json.dump(hasil_3model, f, indent=2)
+    with open(config.RUNS_DIR / "hasil_evaluasi_bigdata_3model.json", "w", encoding="utf-8") as f:
+        json.dump({"split": split_info, "test": hasil_3model}, f, indent=2)
 
-    # Evaluasi pada data uji Big Data
-    print("\nMengevaluasi pada set uji sakral Big Data...")
-    pred_mean = model_mean.predict(X_test)
-    pred_q10 = model_q10.predict(X_test)
-    pred_q90 = model_q90.predict(X_test)
-    q10_bersih = np.minimum(pred_q10, pred_q90)
-    q90_bersih = np.maximum(pred_q10, pred_q90)
-
-    mae_test = float(mean_absolute_error(y_test, pred_mean))
-    rmse_test = float(np.sqrt(mean_squared_error(y_test, pred_mean)))
-    r2_test = float(r2_score(y_test, pred_mean))
-    coverage = float(np.mean((y_test >= q10_bersih) & (y_test <= q90_bersih)) * 100)
-    lebar_rentang = float(np.mean(q90_bersih - q10_bersih))
-
-    # Baseline Dummy (Median train)
-    dummy_pred = np.median(y_fit)
-    mae_dummy = float(np.mean(np.abs(y_test - dummy_pred)))
-    pengurangan_error_pct = float(((mae_dummy - mae_test) / mae_dummy) * 100)
-
-    throughput = round(len(X_fit) / durasi_mean, 0)
-    total_waktu = time.time() - t0_total
+    dummy_pred = np.full_like(y_test, float(np.median(y_fit)))
+    metrik_dummy = hitung_metrik_regresi(y_test, dummy_pred, n_features=1)
+    reduksi_mae = float(((metrik_dummy["mae"] - met_cb["mae"]) / metrik_dummy["mae"]) * 100.0)
 
     metrik = {
-        "model_tipe": "bigdata_10_fitur_gabungan",
-        "total_data": total_baris,
-        "n_train_fit": len(X_fit),
-        "n_cal": len(X_cal),
-        "n_test": len(X_test),
-        "test_mae": round(mae_test, 2),
-        "test_rmse": round(rmse_test, 2),
-        "test_r2": round(r2_test, 4),
-        "coverage_90": round(coverage, 2),
-        "rata_lebar_rentang": round(lebar_rentang, 2),
-        "baseline_mae": round(mae_dummy, 2),
-        "reduksi_error_pct": round(pengurangan_error_pct, 2),
-        "throughput_baris_per_detik": throughput,
-        "durasi_mean_detik": round(durasi_mean, 1),
-        "durasi_total_detik": round(total_waktu, 1)
+        "model_tipe": "bigdata_v3_turunan",
+        "pakai_flag_missing": True,
+        "catboost_pakai_turunan": True,
+        "medians": medians,
+        "split": split_info,
+        **met_cb,
+        **met_q,
+        "baseline_mae": metrik_dummy["mae"],
+        "reduksi_error_pct": round(reduksi_mae, 2),
+        "throughput_baris_per_detik": round(len(X_fit) / max(durasi_cb, 0.1), 0),
+        "durasi_mean_detik": round(durasi_cb, 1),
+        "durasi_total_detik": round(time.time() - t0_total, 1),
     }
-
-    with open(folder_model / "metrik_model.json", "w") as f:
+    with open(folder_model / "metrik_model.json", "w", encoding="utf-8") as f:
         json.dump(metrik, f, indent=2)
 
-    print("\nHASIL AKHIR MODEL BIG DATA (>1 JUTA BARIS):")
-    print(f"- Data Dilatih : {len(X_fit):,} baris")
-    print(f"- Throughput   : {throughput:,.0f} baris/detik di GPU")
-    print(f"- Test MAE     : ${mae_test:,.2f}")
-    print(f"- Test RMSE    : ${rmse_test:,.2f}")
-    print(f"- Test R2      : {r2_test:.4f}")
-    print(f"- Cakupan 90%  : {coverage:.2f}%")
-    print(f"- Reduksi Error: {pengurangan_error_pct:.2f}%")
-    print(f"- Waktu Total  : {total_waktu:.1f} detik ({total_waktu / 60:.2f} menit)")
+    print("\nTABEL KOMPARASI 3 MODEL BIG DATA (>1 JUTA BARIS, TEST SET):")
+    print(pd.DataFrame(hasil_3model).T[["mae", "rmse", "medae", "r2", "adj_r2", "mdape_pct", "rmsle", "within_20_pct", "waktu_detik"]].to_string())
+    return hasil_3model
+
 
 if __name__ == "__main__":
     latih_model_bigdata()

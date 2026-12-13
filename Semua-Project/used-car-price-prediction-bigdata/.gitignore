@@ -49,5 +49,10 @@ desktop.ini
 # CatBoost training temporary metadata
 catboost_info/
 
+# Dataset mentah & hasil cleaning (raksasa, disimpan di Google Drive, bukan Git)
+dataset/*.csv
+dataset/*.parquet
+dataset/AIRIRA_model/
+
 # Optional: Uncomment if NOT using Git LFS and you encounter GitHub 100MB limit for .cbm
 # *.cbm

@@ -17,7 +17,7 @@ def bersihkan_dealer_illinois(jalur_mentah=None, jalur_keluaran=None):
     if jalur_mentah is None:
         jalur_mentah = config.DATA_MENTAH_CIS
     if jalur_keluaran is None:
-        jalur_keluaran = os.path.join(config.HASIL_DIR, "cis_clean_v2.parquet")
+        jalur_keluaran = str(config.DATA_ILLINOIS)
 
     print("=" * 70)
     print("ETL TAHAP 1B: PEMBERSIHAN DATA DEALER ILLINOIS (DUCKDB)")
