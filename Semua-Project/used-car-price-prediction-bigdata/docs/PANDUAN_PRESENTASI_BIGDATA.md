@@ -1,89 +1,77 @@
-# Panduan Presentasi Proyek Big Data: CarPrice AI / AIRIRA (Revisi v3)
+# Panduan Presentasi Proyek Big Data: CarPrice AI / AIRIRA (Protokol Final)
 
-Dokumen ini menjadi panduan penjelasan teknis saat presentasi di depan dosen penguji mata kuliah Big Data Analytics for Business.
+Dokumen ini menjadi panduan penjelasan teknis saat presentasi di depan dosen penguji mata kuliah Big Data Analytics for Business. Seluruh angka di bawah bersumber dari `hasil/hasil_final.json` (run `2026-12-16`, seed `42`, 8 trial Optuna per model).
 
 ---
 
 ## 1. Narasi Utama Big Data (Konsep 4V)
 
-1. **Volume (6,12 Juta Baris / 6,81 GB Data Mentah -> 1,05 Juta Baris Bersih)**:
-   * Menggabungkan 5.695.015 baris CIS Automotive Illinois (5,36 GB) dan 426.880 baris Craigslist (1,45 GB).
-   * Diproses secara *out-of-core* menggunakan DuckDB dan format kolumnar Apache Parquet Snappy karena melampaui batas kapasitas spreadsheet konvensional.
+1. **Volume (6,12 Juta Baris / 6,81 GB Data Mentah -> 222.838 Craigslist + 850.080 CIS Bersih)**:
+   * Menggabungkan **426.880** baris Craigslist (`1,45 GB`) dan **5.695.015** baris CIS Automotive Illinois (`5,36 GB`).
+   * Diproses secara *out-of-core* menggunakan DuckDB dan format kolumnar Apache Parquet karena melampaui batas kapasitas spreadsheet konvensional.
 2. **Variety (Data Multi-Platform Heterogen)**:
-   * Menyelaraskan data iklan perorangan (C2C Craigslist, 13 fitur) dan inventori dealer resmi (B2C Illinois, 10 fitur bersama) lewat *schema mapping* di `tahap1_gabung_bigdata.py`.
+   * Menyelaraskan data iklan perorangan (C2C Craigslist) dan inventori dealer resmi (B2C CIS Automotive) pada 10 fitur bersama (*shared schema*) untuk uji transfer lintas domain, serta 13 fitur penuh (*full schema*) untuk pelatihan utama Craigslist.
 3. **Veracity (Pembersihan Anomali & Anti-Leakage)**:
-   * Menyaring iklan harga anomali (`< $1.000` atau `> $95.000`), tahun salah ketik (`< 1990`), odometer tak wajar (`< 100` atau `> 500.000` mil), dan menduplikasi berbasis VIN hingga tersisa **1.051.451 unit mobil bekas bersih**.
-   * Menjaga odometer kosong Illinois sebagai `NaN` plus flag `odometer_missing`, sehingga imputasi median hanya dihitung pada partisi `Train Fit` pasca-split.
-4. **Value (Multi-Model Konsensus + Rentang Ketidakpastian + Aplikasi Web AIRIRA)**:
-   * Membandingkan 3 arsitektur boosting pada Craigslist dan Big Data, dilengkapi aplikasi web Flask dengan input silinder standar Indonesia serta daftar merek lokal dan global.
+   * **Craigslist**: `426.880` -> `424.974` (kondisi) -> `388.998` (lantai `$100`) -> `388.573` (persentil 99,9 `$119.991,11`) -> `223.052` (dedup) -> **`222.838`** (kap `$95.000`).
+   * **CIS Automotive**: `5.695.015` -> `3.738.202` (`isNew == False`) -> `3.580.570` (tanpa VIN campuran) -> `2.898.767` (filter harga) -> **`850.080`** (dedup).
+   * **Anti-Leakage**: Split berbasis grup (`178.273` latih = `160.581` fit [`129.389` fit_model + `31.192` kalibrasi] + `17.692` validasi; `44.565` test; matriks `77` kolom). Imputasi median, OOF target encoding, frequency encoding, dan OHE hanya di-fit pada partisi latih.
+4. **Value (Multi-Model Konsensus + Interval Terkalibrasi + Aplikasi Web AIRIRA)**:
+   * Membandingkan 4 model (CatBoost, XGBoost, LightGBM, Random Forest) pada protokol yang setara, dilengkapi kalibrasi interval 80% dan aplikasi web Flask (`server.py`) yang melayani model final (`model/model_final/`).
 
 ---
 
-## 2. Alur Skrip Pipeline (`script/`)
+## 2. Alur Skrip Pipeline
 
 ```text
+Latih_Model_Setara.py              <- Skrip tunggal protokol final (full & shared ablation), mengekspor model/model_final/
+config.py                          <- Jalur dataset, lantai harga, seed=42, konstanta protokol
+g5_report.py / g3_diff.py          <- Gerbang verifikasi angka laporan (315/0 PASS) & paritas notebook (865/865 IDENTIK)
+
 script/
-├── config.py                         <- Pengaturan jalur dataset v3, model, runs, dan kurs
-├── metrik_evaluasi.py                <- 13 metrik regresi + 4 metrik kuantil (di luar R2 & MAE)
-├── tahap1_pembersihan_craigslist.py  <- Filter & dedup Craigslist -> craigslist_clean_v3.parquet (202.493 baris)
-├── tahap1_pembersihan_illinois.py    <- DuckDB SQL pada 5,7M data dealer Illinois -> cis_clean_v2.parquet
-├── tahap1_gabung_bigdata.py          <- Harmonisasi & penggabungan -> bigdata_clean_v3.parquet (1.051.451 baris)
-├── tahap2_fitur.py                   <- Split 3-partisi VIN (Fit/Val/Test) & OOF Target Encoding + OHE
-├── tahap3_training_3model.py         <- Latih CatBoost, XGBoost (CUDA), LightGBM di Craigslist v3
-├── tahap3_training_bigdata.py        <- Latih & bandingkan 3 model pada 1.051.451 baris Big Data v3
-├── tahap4_evaluasi.py                <- Komparasi metrik lengkap Craigslist vs Big Data
-├── benchmark_semua_model.py          <- Benchmark 5 model + 7 grafik 300 DPI (figur/ & docs/figur/)
-├── tahap5_prediksi.py                <- Engine inferensi CLI dan API server web AIRIRA
-├── tahap6_agregat.py                 <- Pra-agregasi DuckDB & kurva statis untuk #wawasan-pasar
-└── tahap7_uji_silang_indonesia.py    <- Uji eksploratif lintas pasar pada 609 iklan Carsome
+├── config.py                      <- Pengaturan jalur model_final, model_craigslist, model_bigdata, dan kurs
+├── tahap2_fitur.py                <- Transformasi fitur & preprocessor artifacts (77 kolom)
+├── tahap5_prediksi.py             <- Engine inferensi CLI dan API server web AIRIRA (varian "final")
+└── tahap7_uji_silang_indonesia.py <- Uji eksploratif lintas pasar pada 609 iklan Carsome (60 terpetakan / 9,85%)
 ```
 
 ---
 
 ## 3. Tabel Performa Utama untuk Slide Presentasi
 
-### 3.1 Komparasi Skala: Craigslist (202k) vs Big Data (1,05 Juta Baris)
-| Dimensi Evaluasi | Craigslist v3 (CatBoost) | Big Data v3 (CatBoost) | Big Data v3 (XGBoost CUDA) |
-|---|---:|---:|---:|
-| Volume Data Bersih | 202.493 baris | 1.051.451 baris | 1.051.451 baris |
-| Ukuran Sacred Test | 40.308 baris | 211.161 baris | 211.161 baris |
-| Test MAE (USD) | $2.841,87 | $2.600,30 | **$2.480,62** |
-| Test RMSE (USD) | $4.947,05 | $3.983,87 | **$3.806,91** |
-| Test MedAE (USD) | **$1.651,33** | $1.748,19 | $1.664,62 |
-| $R^2$ / Adjusted $R^2$ | 0,8539 / 0,8539 | 0,8908 / 0,8908 | **0,9003 / 0,9002** |
-| MdAPE (%) | 14,63% | 11,10% | **10,56%** |
-| RMSLE | 0,3805 | 0,2471 | **0,2373** |
-| Akurasi Within ±20% | 62,71% | 74,78% | **76,42%** |
-| Cakupan Interval 80% (`[q10, q90]`) | 77,85% | **79,87%** | N/A |
+### 3.1 Performa Test Set Craigslist (44.565 baris, 77 kolom)
+
+| Model | Test MAE (USD) | Test RMSE (USD) | Test R2 | MdAPE (%) | Within 20% (%) | Cov 80% (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| **XGBoost** | **$3.485,90** | $6.165,81 | 0,7737 | **16,62%** | **57,15%** | 72,16% -> **79,82%** (calib) |
+| **CatBoost** | $3.513,63 | **$6.163,81** | **0,7739** | 17,03% | 56,25% | 75,75% |
+| **LightGBM** | $3.551,85 | $6.209,15 | 0,7705 | 17,17% | 55,75% | 76,87% |
+| **Random Forest** | $3.834,49 | $6.630,79 | 0,7383 | 18,59% | 52,95% | — (tanpa kuantil) |
+| *Baseline Mean* (`$15.209,94`) | $9.751,54 | — | — | — | — | — |
+
+### 3.2 Uji Transfer Lintas Domain: CIS Automotive (850.080 baris)
+
+| Model | CIS R2 | CIS MAE (USD) | CIS MBE (USD) | Cov 80% (%) |
+|---|---:|---:|---:|---:|
+| **Random Forest** | **0,5410** | **$5.150,64** | **-$3.959,08** | — |
+| **XGBoost** | 0,1050 | $7.938,53 | -$7.425,20 | 55,99% -> **62,16%** (calib) |
+| **CatBoost** | 0,0456 | $8.510,29 | -$8.144,02 | 55,83% |
+| **LightGBM** | -0,0045 | $8.648,87 | -$8.268,23 | 61,31% |
+| *Baseline Mean* | — | $8.816,75 | — | — |
+
+**Temuan Kunci**: Model GBDT yang unggul di domain asal (R2 ~0,77) mengalami penurunan tajam saat ditransfer ke inventori dealer CIS (R2 <= 0,105, MBE negatif besar -$7.425 s/d -$8.268), sedangkan Random Forest bertahan lebih baik (R2 0,5410) karena tidak mengekstrapolasi nilai ekstrem.
+
+### 3.3 Uji Eksploratif Indonesia (Carsome: 609 baris -> 60 terpetakan / 9,85%)
+
+* **Varian A (tanpa penyesuaian)**: Rasio median prediksi/aktual — XGBoost `1,24`, Konsensus `1,33`, CatBoost `1,35`, LightGBM `1,42`.
+* **Varian B**: LightGBM `1,04`, XGBoost `1,05`, Konsensus `1,11`, CatBoost `1,17`.
 
 ---
 
-## 4. Cara Menjawab Pertanyaan Penguji
+## 4. Poin Tanya-Jawab Singkat untuk Sidang
 
-**Q1: Mengapa metrik evaluasi diperluas di luar $R^2$ dan MAE?**  
-> *"Pada harga mobil yang rentangnya lebar ($1.000 hingga $95.000), MAE sangat dipengaruhi mobil mahal sementara R² tidak menunjukkan seberapa sering meleset dalam persentase. Karena itu kami menambahkan MedAE, MdAPE, sMAPE, RMSLE, P95 Error, Mean Bias Error, dan persentase prediksi dalam toleransi ±15% dan ±20%."*
-
-**Q2: Bagaimana menjamin data training tidak bocor ke validasi atau test?**  
-> *"Kami membagi data lewat GroupShuffleSplit berbasis nomor VIN menjadi tiga partisi: Train Fit, Validation (untuk early stopping dan tuning), dan Sacred Test. Irisan grup antar seluruh partisi diuji dengan assert bernilai tepat 0, dan median imputasi serta 5-fold GroupKFold Target Encoding hanya dihitung dari Train Fit."*
-
-**Q3: Apa kontribusi Big Data (>1 juta baris) dibanding dataset 202 ribu baris?**  
-> *"Ekspansi ke 1.051.451 baris menaikkan R² dari ~0,856 menjadi 0,9003, menurunkan MdAPE dari 14,6% menjadi 10,56%, serta menaikkan akurasi dalam toleransi ±20% dari 62,96% menjadi 76,42%."*
-
-**Q4: Mengapa data latih berasal dari AS jika antarmukanya berbahasa Indonesia?**  
-> *"Dataset transaksi Indonesia berskala besar tidak tersedia, dan dosen menyetujui lokalisasi data AS lewat konversi kurs Rp 16.000/USD. Pada uji eksploratif di runs/uji_silang_indonesia.json, dari 609 iklan Carsome (sekitar 2023), hanya 68 (11,17%) yang modelnya ada di data latih AS. Pada 68 iklan yang dapat diuji, XGBoost cenderung memperkirakan lebih tinggi dari harga iklan (median rasio 1,22 sampai 1,31)."*
-
----
-
-## 5. Perintah Demonstrasi Langsung
-
-```powershell
-# 1. Komparasi Craigslist vs Big Data dengan seluruh metrik
-python script/tahap4_evaluasi.py
-
-# 2. Uji prediksi CLI (varian Craigslist & Big Data)
-python script/tahap5_prediksi.py --contoh
-python script/tahap5_prediksi.py --model bigdata --contoh
-
-# 3. Menjalankan Web AIRIRA (dari folder AIRIRA-Web)
-python server.py
-```
+1. **Mengapa `XGBoost` dipilih untuk interval kalibrasi di web?**
+   * Pada protokol final, kalibrasi kuantil XGBoost (`delta_q10 = -472,48`, `delta_q90 = +606,58`, keputusan `"terapkan"`) mengangkat cakupan interval 80% di test set dari `72,16%` menjadi `79,82%` (sangat dekat dengan target nominal 80%).
+2. **Mengapa performa CIS rendah padahal test set Craigslist tinggi?**
+   * Perbedaan distribusi C2C (Craigslist) vs B2C dealer resmi (CIS) serta pergeseran struktur fitur menyebabkan bias sistematis negatif (MBE ~ -$7.425 s/d -$8.268). Temuan ini menjadi kontribusi utama analisis *domain shift* di laporan akhir.
+3. **Apa arsitektur inferensi web saat ini?**
+   * `server.py` memuat `muat_model("final")` dari `model/model_final/` melalui `script/tahap5_prediksi.py`: titik estimasi menggunakan **konsensus median** dari CatBoost, XGBoost, dan LightGBM pada matriks 77 kolom, sedangkan batas bawah/atas menggunakan **interval 80% XGBoost terkalibrasi**.

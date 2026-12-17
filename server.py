@@ -18,12 +18,7 @@ STATIC_DATA_DIR = ROOT / "static" / "data"
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import config
-from tahap2_fitur import (
-    FITUR_KATEGORI_BIGDATA,
-    susun_fitur_bigdata,
-    tambah_fitur_catboost,
-)
-from tahap5_prediksi import _muat_metadata_bigdata, muat_model, prediksi_harga_mobil
+from tahap5_prediksi import _muat_artifacts_final, matriks_final, muat_model, prediksi_harga_mobil
 
 
 app = Flask(__name__)
@@ -160,21 +155,19 @@ def _cache_key(prefix, payload):
 @lru_cache(maxsize=256)
 def _cached_predict_core(car_key_json):
     car = json.loads(car_key_json)
-    # 1. Big Data CatBoost untuk titik tengah + interval nominal 80% [q10, q90]
-    bd = prediksi_harga_mobil(car, varian="bigdata")
-    # 2. Craigslist 3 model sebagai penanda kesepakatan antar-model
-    cl = prediksi_harga_mobil(car, varian="craigslist")
-    return {"bigdata": bd, "craigslist": cl}
+    # Satu varian "final" (protokol LAPORAN_AKHIR): konsensus median 3 model
+    # + rentang nominal 80% XGBoost terkalibrasi.
+    return {"final": prediksi_harga_mobil(car, varian="final")}
 
 
 @lru_cache(maxsize=256)
 def _cached_resale_core(car_key_json, km_per_year):
     car = json.loads(car_key_json)
-    cbm_mean, cbm_q10, cbm_q90 = muat_model("bigdata")
-    meta = _muat_metadata_bigdata()
-    medians = meta.get("medians")
-    pakai_flag = bool(meta.get("pakai_flag_missing", False))
-    pakai_turunan = bool(meta.get("catboost_pakai_turunan", False))
+    cbm_mean, model_xgb, model_lgb, xgb_q10, xgb_q90 = muat_model("final")
+    artifacts = _muat_artifacts_final()
+    if artifacts is None:
+        raise FileNotFoundError("preprocessor_artifacts.json model final tidak ditemukan")
+    cal = (artifacts.get("calibrasi") or {}).get("XGBoost", {})
 
     base_year = int(car["year"])
     base_odo_miles = float(car["odometer"])
@@ -188,13 +181,16 @@ def _cached_resale_core(car_key_json, km_per_year):
         rows.append(c)
 
     df_batch = pd.DataFrame(rows)
-    X_batch = susun_fitur_bigdata(df_batch, median_train=medians, sertakan_flag_hilang=pakai_flag)
-    if pakai_turunan:
-        X_batch = tambah_fitur_catboost(X_batch)
-
-    p_mean = cbm_mean.predict(X_batch)
-    p_q10 = cbm_q10.predict(X_batch)
-    p_q90 = cbm_q90.predict(X_batch)
+    X_batch = matriks_final(df_batch, artifacts)
+    p_cb = cbm_mean.predict(X_batch)
+    p_xg = model_xgb.predict(X_batch)
+    p_lg = model_lgb.predict(X_batch)
+    p_mean = np.median(np.vstack([p_cb, p_xg, p_lg]), axis=0)
+    p_q10 = xgb_q10.predict(X_batch)
+    p_q90 = xgb_q90.predict(X_batch)
+    if cal.get("keputusan") == "terapkan":
+        p_q10 = p_q10 + float(cal.get("delta_q10", 0.0))
+        p_q90 = p_q90 + float(cal.get("delta_q90", 0.0))
 
     est_0 = max(1.0, float(p_mean[0]))
     lo_0 = max(1.0, float(min(p_q10[0], p_q90[0])))
@@ -245,21 +241,18 @@ def _cached_resale_core(car_key_json, km_per_year):
 @lru_cache(maxsize=256)
 def _cached_explain_core(car_key_json, active_adv_tuple=()):
     car = json.loads(car_key_json)
-    cbm_mean, _, _ = muat_model("bigdata")
-    meta = _muat_metadata_bigdata()
-    medians = meta.get("medians")
-    pakai_flag = bool(meta.get("pakai_flag_missing", False))
-    pakai_turunan = bool(meta.get("catboost_pakai_turunan", False))
+    cbm_mean, _, _, _, _ = muat_model("final")
+    artifacts = _muat_artifacts_final()
+    if artifacts is None:
+        raise FileNotFoundError("preprocessor_artifacts.json model final tidak ditemukan")
 
     df_single = pd.DataFrame([car])
-    X = susun_fitur_bigdata(df_single, median_train=medians, sertakan_flag_hilang=pakai_flag)
-    if pakai_turunan:
-        X = tambah_fitur_catboost(X)
-
-    cats = list(FITUR_KATEGORI_BIGDATA) + (["brand_model"] if pakai_turunan else [])
-    pool = Pool(X, cat_features=cats)
-    shap_row = cbm_mean.get_feature_importance(pool, type="ShapValues")[0]
-    feat_names = list(X.columns)
+    X = matriks_final(df_single, artifacts)
+    # SHAP pada matriks encoded 77 kolom (CatBoost final memakai fitur numerik
+    # + target/frequency encoding, tanpa kolom kategori mentah). API CatBoost
+    # tetap mewajibkan data berupa Pool meski tanpa cat_features.
+    shap_row = cbm_mean.get_feature_importance(Pool(X), type="ShapValues")[0]
+    feat_names = list(artifacts["feature_names"])
     contrib = dict(zip(feat_names, [float(v) for v in shap_row[:-1]]))
     base_usd = float(shap_row[-1])
     pred_usd = float(shap_row.sum())
@@ -268,20 +261,25 @@ def _cached_explain_core(car_key_json, active_adv_tuple=()):
     km_str = f"{km_val:,}".replace(",", ".")
     active_adv = set(active_adv_tuple)
 
+    def kolom_prefiks(prefix):
+        return [c for c in feat_names if c.startswith(prefix)]
+
     # Faktor dasar yang selalu diisi pengguna
     user_groups = [
-        ("brand_model", f"{car['manufacturer'].title()} {car['model'].title()}", ["manufacturer", "model", "brand_model"]),
+        ("brand_model", f"{car['manufacturer'].title()} {car['model'].title()}",
+         ["manufacturer_te", "manufacturer_freq", "model_te", "model_freq",
+          "brand_model_te", "brand_model_freq"]),
         ("year", f"Tahun {car['year']}", ["year", "vehicle_age"]),
-        ("odometer", f"Jarak {km_str} km", ["odometer", "log_odometer", "miles_per_year", "odometer_missing"]),
+        ("odometer", f"Jarak {km_str} km", ["odometer", "log_odometer", "miles_per_year"]),
     ]
     # Faktor lanjutan hanya ditampilkan bila user mengisi opsi lanjutan
     adv_candidates = [
-        ("transmission", "Transmisi", f"Transmisi {car['transmission'].title()}", ["transmission"]),
-        ("drive", "Penggerak", f"Penggerak {car['drive'].upper()}", ["drive"]),
-        ("body_type", "Tipe bodi", f"Bodi {car['type'].upper()}", ["type"]),
-        ("fuel", "Bahan bakar", f"Bahan bakar {car['fuel'].title()}", ["fuel"]),
-        ("cylinders", "Silinder", f"Mesin {car['cylinders']}", ["cylinders"]),
-        ("paint_color", "Warna", f"Warna {car['paint_color']}", ["paint_color"]),
+        ("transmission", "Transmisi", f"Transmisi {car['transmission'].title()}", kolom_prefiks("transmission__")),
+        ("drive", "Penggerak", f"Penggerak {car['drive'].upper()}", kolom_prefiks("drive__")),
+        ("body_type", "Tipe bodi", f"Bodi {car['type'].upper()}", kolom_prefiks("type__")),
+        ("fuel", "Bahan bakar", f"Bahan bakar {car['fuel'].title()}", kolom_prefiks("fuel__")),
+        ("cylinders", "Silinder", f"Mesin {car['cylinders']}", kolom_prefiks("cylinders__")),
+        ("paint_color", "Warna", f"Warna {car['paint_color']}", kolom_prefiks("paint_color__")),
     ]
     for key, _, label_val, cols in adv_candidates:
         if key in active_adv:
@@ -346,7 +344,7 @@ def _referensi_km():
 
 
 def _harga_konsensus_usd(car_dict):
-    cl = _cached_predict_core(json.dumps(car_dict, sort_keys=True))["craigslist"]
+    cl = _cached_predict_core(json.dumps(car_dict, sort_keys=True))["final"]
     vals = [float(v) for v in cl["prediksi_model_usd"].values() if v is not None]
     if not vals:
         raise ValueError("Ketiga model tidak menghasilkan estimasi.")
@@ -482,10 +480,8 @@ def predict():
 
     car, _ = _build_car_dict(data)
     try:
-        res = _cached_predict_core(json.dumps(car, sort_keys=True))
-        bd = res["bigdata"]
-        cl = res["craigslist"]
-        vals_3m = [float(v) for v in cl["prediksi_model_usd"].values() if v is not None]
+        fin = _cached_predict_core(json.dumps(car, sort_keys=True))["final"]
+        vals_3m = [float(v) for v in fin["prediksi_model_usd"].values() if v is not None]
         if not vals_3m:
             raise ValueError("Ketiga model tidak menghasilkan estimasi.")
         ref_km = _referensi_km()
@@ -504,7 +500,7 @@ def predict():
 
     model_predictions_idr = {
         name: round(float(value) * rate)
-        for name, value in cl["prediksi_model_usd"].items()
+        for name, value in fin["prediksi_model_usd"].items()
         if value is not None
     }
 
@@ -536,13 +532,13 @@ def predict():
         "perkiraan_kurang_pasti": kurang_pasti,
         "model_predictions_idr": model_predictions_idr,
         "bigdata": {
-            "estimate_idr": round(float(bd["estimasi_usd"]) * rate),
-            "low_idr": round(float(bd["rentang_bawah_usd"]) * rate),
-            "high_idr": round(float(bd["rentang_atas_usd"]) * rate),
+            "estimate_idr": round(float(fin["estimasi_usd"]) * rate),
+            "low_idr": round(float(fin["rentang_bawah_usd"]) * rate),
+            "high_idr": round(float(fin["rentang_atas_usd"]) * rate),
         },
-        "estimate_usd": round(float(bd["estimasi_usd"]), 2),
-        "low_usd": round(float(bd["rentang_bawah_usd"]), 2),
-        "high_usd": round(float(bd["rentang_atas_usd"]), 2),
+        "estimate_usd": round(float(fin["estimasi_usd"]), 2),
+        "low_usd": round(float(fin["rentang_bawah_usd"]), 2),
+        "high_usd": round(float(fin["rentang_atas_usd"]), 2),
         "buy_price_idr": buy_price,
         "profit_idr": profit_idr,
         "profit_pct": profit_pct,
@@ -551,7 +547,7 @@ def predict():
         "ref_odo_km": ref_km,
         "status_code": status_code,
         "verdict": verdict,
-        "model": "Konsensus XGBoost, CatBoost, LightGBM (median) + pembanding Big Data",
+        "model": "Konsensus XGBoost, CatBoost, LightGBM (median) + rentang XGBoost terkalibrasi",
     })
 
 
@@ -593,6 +589,5 @@ def api_explain():
 
 if __name__ == "__main__":
     # Muat model sekali saat startup agar respons API instan
-    muat_model("bigdata")
-    muat_model("craigslist")
+    muat_model("final")
     app.run(host="127.0.0.1", port=5000, debug=False)

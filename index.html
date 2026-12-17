@@ -736,7 +736,7 @@
           <circle cx="12" cy="12" r="9" />
           <path d="M12 8v5M12 16.5v.5" />
         </svg>
-        <div><b>CATATAN KUALITAS MODEL.</b> Batas Bawah, Harga Rekomendasi, dan Batas Atas memakai konsensus 3 model spesialis (XGBoost, CatBoost, LightGBM): nilai terendah, median, dan tertinggi dari ketiga estimasi. Model Big Data (1,05 juta iklan pasar AS) tampil sebagai pembanding.</div>
+        <div><b>CATATAN KUALITAS MODEL.</b> Batas Bawah, Harga Rekomendasi, dan Batas Atas memakai konsensus 3 model spesialis (XGBoost, CatBoost, LightGBM): nilai terendah, median, dan tertinggi dari ketiga estimasi. Rentang q10-q90 XGBoost setelah kalibrasi irisan kalibrasi ditampilkan sebagai patokan 80%.</div>
       </div>
       <div class="veh-head">
         <div>
@@ -757,7 +757,7 @@
               <span class="source-chip" id="rCrossCheck" hidden></span>
             </div>
           </div>
-          <div class="standby"><span class="pulse"></span>Ketiga model spesialis aktif · pembanding Big Data dihitung di latar</div>
+          <div class="standby"><span class="pulse"></span>Ketiga model spesialis aktif · kalibrasi rentang ikut dihitung</div>
         </div>
         <div class="tier-grid">
           <div class="tier">

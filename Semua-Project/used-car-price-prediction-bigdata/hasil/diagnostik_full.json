@@ -1,0 +1,531 @@
+{
+  "definisi": "diagnostik bias CIS: sebaran harga, cakupan merek/model, missing/kategori other, dan MBE per desil/tahun (analisis post-hoc)",
+  "parameter": {
+    "target_cakupan_persen": 80.0,
+    "ambang_kalibrasi_poin": 5.0,
+    "random_state": 42,
+    "n_iter": 8,
+    "jumlah_desil": 10,
+    "batas_tahun": [
+      2012,
+      2017
+    ],
+    "fitur_bersama": {
+      "jumlah": 10,
+      "daftar": [
+        "year",
+        "odometer",
+        "manufacturer",
+        "model",
+        "transmission",
+        "fuel",
+        "type",
+        "cylinders",
+        "drive",
+        "paint_color"
+      ]
+    }
+  },
+  "data_cis": {
+    "distribusi_harga": {
+      "fit": {
+        "median_usd": 10999.0,
+        "mean_usd": 15209.94,
+        "p25_usd": 5990.0,
+        "p75_usd": 20500.0
+      },
+      "cis": {
+        "median_usd": 17788.0,
+        "mean_usd": 20106.97,
+        "p25_usd": 11999.0,
+        "p75_usd": 25967.0
+      }
+    },
+    "cakupan_merek_model": {
+      "baris_cis": 850080,
+      "baris_brand_model_di_latih": 833909,
+      "baris_brand_model_di_luar_latih": 16171,
+      "persen_di_luar_latih": 1.9,
+      "baris_merek_atau_model_missing": 654,
+      "persen_merek_atau_model_missing": 0.08,
+      "baris_kategori_bersama_missing_atau_other": 837776,
+      "persen_kategori_bersama_missing_atau_other": 98.55
+    },
+    "kategori_missing_atau_other": {
+      "condition": {
+        "ada_di_cis": false,
+        "jumlah_missing_atau_other": 850080,
+        "persen": 100.0,
+        "nilai_pengganti": "missing"
+      },
+      "cylinders": {
+        "ada_di_cis": true,
+        "jumlah_missing_atau_other": 64439,
+        "persen": 7.58
+      },
+      "fuel": {
+        "ada_di_cis": true,
+        "jumlah_missing_atau_other": 24227,
+        "persen": 2.85
+      },
+      "title_status": {
+        "ada_di_cis": false,
+        "jumlah_missing_atau_other": 850080,
+        "persen": 100.0,
+        "nilai_pengganti": "missing"
+      },
+      "transmission": {
+        "ada_di_cis": true,
+        "jumlah_missing_atau_other": 638387,
+        "persen": 75.1
+      },
+      "drive": {
+        "ada_di_cis": true,
+        "jumlah_missing_atau_other": 362696,
+        "persen": 42.67
+      },
+      "size": {
+        "ada_di_cis": false,
+        "jumlah_missing_atau_other": 850080,
+        "persen": 100.0,
+        "nilai_pengganti": "missing"
+      },
+      "type": {
+        "ada_di_cis": true,
+        "jumlah_missing_atau_other": 5021,
+        "persen": 0.59
+      },
+      "paint_color": {
+        "ada_di_cis": true,
+        "jumlah_missing_atau_other": 737756,
+        "persen": 86.79
+      },
+      "manufacturer": {
+        "ada_di_cis": true,
+        "jumlah_missing_atau_other": 164,
+        "persen": 0.02
+      },
+      "model": {
+        "ada_di_cis": true,
+        "jumlah_missing_atau_other": 654,
+        "persen": 0.08
+      }
+    }
+  },
+  "full": {
+    "mbe_desil": {
+      "CatBoost": [
+        {
+          "desil": 1,
+          "batas_atas_usd": 7756.0,
+          "jumlah": 85011,
+          "mbe_usd": -192.49
+        },
+        {
+          "desil": 2,
+          "batas_atas_usd": 10893.0,
+          "jumlah": 85012,
+          "mbe_usd": -2193.39
+        },
+        {
+          "desil": 3,
+          "batas_atas_usd": 13444.0,
+          "jumlah": 85017,
+          "mbe_usd": -3939.7
+        },
+        {
+          "desil": 4,
+          "batas_atas_usd": 15500.0,
+          "jumlah": 85341,
+          "mbe_usd": -5494.13
+        },
+        {
+          "desil": 5,
+          "batas_atas_usd": 17788.0,
+          "jumlah": 84727,
+          "mbe_usd": -6667.26
+        },
+        {
+          "desil": 6,
+          "batas_atas_usd": 20200.0,
+          "jumlah": 84941,
+          "mbe_usd": -7723.17
+        },
+        {
+          "desil": 7,
+          "batas_atas_usd": 23981.0,
+          "jumlah": 85008,
+          "mbe_usd": -9171.19
+        },
+        {
+          "desil": 8,
+          "batas_atas_usd": 27995.0,
+          "jumlah": 86055,
+          "mbe_usd": -10624.86
+        },
+        {
+          "desil": 9,
+          "batas_atas_usd": 34857.0,
+          "jumlah": 83961,
+          "mbe_usd": -13181.89
+        },
+        {
+          "desil": 10,
+          "batas_atas_usd": 95000.0,
+          "jumlah": 85007,
+          "mbe_usd": -22289.91
+        }
+      ],
+      "XGBoost": [
+        {
+          "desil": 1,
+          "batas_atas_usd": 7756.0,
+          "jumlah": 85011,
+          "mbe_usd": -431.22
+        },
+        {
+          "desil": 2,
+          "batas_atas_usd": 10893.0,
+          "jumlah": 85012,
+          "mbe_usd": -2081.03
+        },
+        {
+          "desil": 3,
+          "batas_atas_usd": 13444.0,
+          "jumlah": 85017,
+          "mbe_usd": -3450.91
+        },
+        {
+          "desil": 4,
+          "batas_atas_usd": 15500.0,
+          "jumlah": 85341,
+          "mbe_usd": -4804.73
+        },
+        {
+          "desil": 5,
+          "batas_atas_usd": 17788.0,
+          "jumlah": 84727,
+          "mbe_usd": -5752.16
+        },
+        {
+          "desil": 6,
+          "batas_atas_usd": 20200.0,
+          "jumlah": 84941,
+          "mbe_usd": -6564.02
+        },
+        {
+          "desil": 7,
+          "batas_atas_usd": 23981.0,
+          "jumlah": 85008,
+          "mbe_usd": -7809.89
+        },
+        {
+          "desil": 8,
+          "batas_atas_usd": 27995.0,
+          "jumlah": 86055,
+          "mbe_usd": -9329.84
+        },
+        {
+          "desil": 9,
+          "batas_atas_usd": 34857.0,
+          "jumlah": 83961,
+          "mbe_usd": -12221.34
+        },
+        {
+          "desil": 10,
+          "batas_atas_usd": 95000.0,
+          "jumlah": 85007,
+          "mbe_usd": -21847.61
+        }
+      ],
+      "LightGBM": [
+        {
+          "desil": 1,
+          "batas_atas_usd": 7756.0,
+          "jumlah": 85011,
+          "mbe_usd": -838.81
+        },
+        {
+          "desil": 2,
+          "batas_atas_usd": 10893.0,
+          "jumlah": 85012,
+          "mbe_usd": -2745.96
+        },
+        {
+          "desil": 3,
+          "batas_atas_usd": 13444.0,
+          "jumlah": 85017,
+          "mbe_usd": -4152.2
+        },
+        {
+          "desil": 4,
+          "batas_atas_usd": 15500.0,
+          "jumlah": 85341,
+          "mbe_usd": -5467.21
+        },
+        {
+          "desil": 5,
+          "batas_atas_usd": 17788.0,
+          "jumlah": 84727,
+          "mbe_usd": -6567.07
+        },
+        {
+          "desil": 6,
+          "batas_atas_usd": 20200.0,
+          "jumlah": 84941,
+          "mbe_usd": -7574.02
+        },
+        {
+          "desil": 7,
+          "batas_atas_usd": 23981.0,
+          "jumlah": 85008,
+          "mbe_usd": -8977.9
+        },
+        {
+          "desil": 8,
+          "batas_atas_usd": 27995.0,
+          "jumlah": 86055,
+          "mbe_usd": -10479.07
+        },
+        {
+          "desil": 9,
+          "batas_atas_usd": 34857.0,
+          "jumlah": 83961,
+          "mbe_usd": -13260.53
+        },
+        {
+          "desil": 10,
+          "batas_atas_usd": 95000.0,
+          "jumlah": 85007,
+          "mbe_usd": -22659.72
+        }
+      ],
+      "RandomForest": [
+        {
+          "desil": 1,
+          "batas_atas_usd": 7756.0,
+          "jumlah": 85011,
+          "mbe_usd": 1351.2
+        },
+        {
+          "desil": 2,
+          "batas_atas_usd": 10893.0,
+          "jumlah": 85012,
+          "mbe_usd": -53.54
+        },
+        {
+          "desil": 3,
+          "batas_atas_usd": 13444.0,
+          "jumlah": 85017,
+          "mbe_usd": -1150.62
+        },
+        {
+          "desil": 4,
+          "batas_atas_usd": 15500.0,
+          "jumlah": 85341,
+          "mbe_usd": -2127.17
+        },
+        {
+          "desil": 5,
+          "batas_atas_usd": 17788.0,
+          "jumlah": 84727,
+          "mbe_usd": -2878.26
+        },
+        {
+          "desil": 6,
+          "batas_atas_usd": 20200.0,
+          "jumlah": 84941,
+          "mbe_usd": -3421.35
+        },
+        {
+          "desil": 7,
+          "batas_atas_usd": 23981.0,
+          "jumlah": 85008,
+          "mbe_usd": -4102.58
+        },
+        {
+          "desil": 8,
+          "batas_atas_usd": 27995.0,
+          "jumlah": 86055,
+          "mbe_usd": -4817.02
+        },
+        {
+          "desil": 9,
+          "batas_atas_usd": 34857.0,
+          "jumlah": 83961,
+          "mbe_usd": -6616.93
+        },
+        {
+          "desil": 10,
+          "batas_atas_usd": 95000.0,
+          "jumlah": 85007,
+          "mbe_usd": -15800.71
+        }
+      ]
+    },
+    "mbe_tahun": {
+      "CatBoost": [
+        {
+          "grup": "<=2012",
+          "jumlah": 212446,
+          "mbe_usd": -2713.61
+        },
+        {
+          "grup": "2013-2017",
+          "jumlah": 522995,
+          "mbe_usd": -8861.85
+        },
+        {
+          "grup": ">=2018",
+          "jumlah": 114474,
+          "mbe_usd": -14945.01
+        },
+        {
+          "grup": "tanpa tahun",
+          "jumlah": 165,
+          "mbe_usd": -6386.55
+        }
+      ],
+      "XGBoost": [
+        {
+          "grup": "<=2012",
+          "jumlah": 212446,
+          "mbe_usd": -2605.07
+        },
+        {
+          "grup": "2013-2017",
+          "jumlah": 522995,
+          "mbe_usd": -8087.9
+        },
+        {
+          "grup": ">=2018",
+          "jumlah": 114474,
+          "mbe_usd": -13337.31
+        },
+        {
+          "grup": "tanpa tahun",
+          "jumlah": 165,
+          "mbe_usd": -11329.05
+        }
+      ],
+      "LightGBM": [
+        {
+          "grup": "<=2012",
+          "jumlah": 212446,
+          "mbe_usd": -3146.98
+        },
+        {
+          "grup": "2013-2017",
+          "jumlah": 522995,
+          "mbe_usd": -8952.1
+        },
+        {
+          "grup": ">=2018",
+          "jumlah": 114474,
+          "mbe_usd": -14637.0
+        },
+        {
+          "grup": "tanpa tahun",
+          "jumlah": 165,
+          "mbe_usd": -15964.96
+        }
+      ],
+      "RandomForest": [
+        {
+          "grup": "<=2012",
+          "jumlah": 212446,
+          "mbe_usd": -372.61
+        },
+        {
+          "grup": "2013-2017",
+          "jumlah": 522995,
+          "mbe_usd": -4600.52
+        },
+        {
+          "grup": ">=2018",
+          "jumlah": 114474,
+          "mbe_usd": -7673.86
+        },
+        {
+          "grup": "tanpa tahun",
+          "jumlah": 165,
+          "mbe_usd": -11324.55
+        }
+      ]
+    },
+    "cis_subset_merek_model_di_latih": {
+      "CatBoost": {
+        "n": 833909,
+        "regresi": {
+          "mae": 8440.52,
+          "rmse": 11209.52,
+          "medae": 6807.67,
+          "r2": 0.0325,
+          "adj_r2": 0.0324,
+          "mape_pct": 40.0,
+          "mdape_pct": 39.9,
+          "smape_pct": 51.55,
+          "rmsle": 0.6773,
+          "p95_error": 22374.05,
+          "within_15_pct": 13.8,
+          "within_20_pct": 19.26,
+          "mbe": -8124.13
+        }
+      },
+      "XGBoost": {
+        "n": 833909,
+        "regresi": {
+          "mae": 7847.36,
+          "rmse": 10814.74,
+          "medae": 5864.52,
+          "r2": 0.0995,
+          "adj_r2": 0.0994,
+          "mape_pct": 37.01,
+          "mdape_pct": 35.89,
+          "smape_pct": 47.26,
+          "rmsle": 0.6546,
+          "p95_error": 22219.32,
+          "within_15_pct": 17.63,
+          "within_20_pct": 24.64,
+          "mbe": -7388.58
+        }
+      },
+      "LightGBM": {
+        "n": 833909,
+        "regresi": {
+          "mae": 8545.13,
+          "rmse": 11449.87,
+          "medae": 6649.24,
+          "r2": -0.0094,
+          "adj_r2": -0.0095,
+          "mape_pct": 41.29,
+          "mdape_pct": 39.83,
+          "smape_pct": 55.11,
+          "rmsle": 1.0084,
+          "p95_error": 22943.36,
+          "within_15_pct": 14.6,
+          "within_20_pct": 20.5,
+          "mbe": -8199.3
+        }
+      },
+      "RandomForest": {
+        "n": 833909,
+        "regresi": {
+          "mae": 5030.49,
+          "rmse": 7601.23,
+          "medae": 3326.79,
+          "r2": 0.5551,
+          "adj_r2": 0.5551,
+          "mape_pct": 24.98,
+          "mdape_pct": 20.83,
+          "smape_pct": 26.59,
+          "rmsle": 0.3526,
+          "p95_error": 15412.61,
+          "within_15_pct": 36.3,
+          "within_20_pct": 48.09,
+          "mbe": -3878.59
+        }
+      }
+    }
+  }
+}

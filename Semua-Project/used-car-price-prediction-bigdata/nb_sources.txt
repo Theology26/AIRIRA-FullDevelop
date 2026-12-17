@@ -1,0 +1,850 @@
+============================== CELL 0 (markdown) ==============================
+# Fair Comparison: CatBoost vs XGBoost vs LightGBM
+
+Trains the three algorithms under one identical protocol: a single shared
+feature matrix, the same tuning budget (8 randomized trials, seed 42), the
+same early-stopping patience, quantile models (q10 and q90) for every
+algorithm, and one locked external validation on the CIS dataset.
+
+All paths and protocol constants come from `config.py`. Every number in the
+final table is produced by the code below.
+============================== CELL 1 (code) ==============================
+import platform
+import sys
+
+import numpy as np
+import pandas as pd
+import catboost
+import duckdb
+import lightgbm
+import sklearn
+import xgboost
+
+print(f"Python      : {sys.version.split()[0]} ({platform.platform()})")
+print(f"numpy       : {np.__version__}")
+print(f"pandas      : {pd.__version__}")
+print(f"scikit-learn: {sklearn.__version__}")
+print(f"catboost    : {catboost.__version__}")
+print(f"xgboost     : {xgboost.__version__}")
+print(f"lightgbm    : {lightgbm.__version__}")
+print(f"duckdb      : {duckdb.__version__}")
+============================== CELL 2 (markdown) ==============================
+## 1. Setup
+
+Purpose: load the single configuration file, fix every random seed, and import
+the metric formulas that the rest of the notebook reuses.
+============================== CELL 3 (code) ==============================
+import json
+import time
+
+import lightgbm as lgb
+from catboost import CatBoostRegressor
+from lightgbm import LGBMRegressor
+from sklearn.metrics import (
+    mean_absolute_error,
+    mean_squared_error,
+    median_absolute_error,
+    r2_score,
+)
+from sklearn.model_selection import GroupKFold, GroupShuffleSplit
+from xgboost import XGBRegressor
+
+import config as cfg
+
+SEED = cfg.RANDOM_STATE
+np.random.seed(SEED)
+
+TAHUN_REFERENSI = 2026.0
+t_mulai = time.time()
+
+print(
+    f"Protokol: N_ITER={cfg.N_ITER} | seed={SEED} | early stopping={cfg.EARLY_STOPPING_ROUNDS} "
+    f"| maks pohon={cfg.N_ESTIMATORS_MAX} | harga >= ${cfg.HARGA_MIN:.0f} | p{cfg.HARGA_PERSENTIL}"
+)
+============================== CELL 4 (markdown) ==============================
+## 2. Load data
+
+Purpose: read only the 15 Craigslist columns the protocol needs, so the 1 GB
+file stays cheap to load.
+============================== CELL 5 (code) ==============================
+t0 = time.time()
+df_mentah = pd.read_csv(cfg.DATA_CRAIGSLIST, usecols=cfg.KOL_CRAIGSLIST, low_memory=False)
+print(f"vehicles.csv: {len(df_mentah):,} baris ({time.time() - t0:.1f} detik)")
+df_mentah.head(3)
+============================== CELL 6 (markdown) ==============================
+## 3. Clean (Bab 3 protocol)
+
+Purpose: drop `new`/`salvage` condition, map empty condition to `unknown`,
+drop prices below $100, keep year 1990-2026 and odometer 100k-500k, then the
+two-branch dedup (VIN rows by VIN+price+odometer, non-VIN rows by
+manufacturer+model+year+odometer+price).
+============================== CELL 7 (code) ==============================
+def bersihkan_craigslist(data):
+    d = data.copy()
+    d["price"] = pd.to_numeric(d["price"], errors="coerce")
+    d["year"] = pd.to_numeric(d["year"], errors="coerce")
+    d["odometer"] = pd.to_numeric(d["odometer"], errors="coerce")
+
+    kondisi = d["condition"].astype("string").str.strip().str.lower().fillna("")
+    d = d[~kondisi.isin(["new", "salvage"])].copy()
+    d["condition"] = kondisi.loc[d.index].replace("", "unknown")
+
+    d = d[d["price"] >= cfg.HARGA_MIN]
+    d = d[d["year"].between(cfg.TAHUN_MIN, cfg.TAHUN_MAKS)]
+    d = d[d["odometer"].between(cfg.ODOMETER_MIN, cfg.ODOMETER_MAKS)]
+
+    vin = d["VIN"].astype("string").str.strip()
+    kosong = vin.isna() | (vin == "")
+    baris_vin = d[~kosong].drop_duplicates(subset=["VIN", "price", "odometer"])
+    baris_tanpa = d[kosong].drop_duplicates(
+        subset=["manufacturer", "model", "year", "odometer", "price"]
+    )
+    return pd.concat([baris_vin, baris_tanpa])
+
+
+df = bersihkan_craigslist(df_mentah)
+print(f"mentah {len(df_mentah):,} -> bersih {len(df):,} baris")
+print(df["condition"].value_counts().head(8).to_string())
+============================== CELL 8 (markdown) ==============================
+## 4. Split and price cap
+
+Purpose: 80/20 group split by VIN, then 10% of the train side as validation,
+with group-leakage assertions. The upper price cap is the 99.9th percentile of
+the fit partition (strictest anti-leakage reading of "persentil 99,9 data
+latih") and is applied to fit, validation, test, and later to CIS.
+============================== CELL 9 (code) ==============================
+def buat_grup_vin(data):
+    vin = data["VIN"].fillna("").astype(str).str.strip().str.lower()
+    kosong = vin.isin(["", "nan", "none", "unknown"])
+    tahun = pd.to_numeric(data["year"], errors="coerce").fillna(2012).astype(int).astype(str)
+    fallback = (
+        data["manufacturer"].fillna("unknown").astype(str).str.strip().str.lower()
+        + "_"
+        + data["model"].fillna("unknown").astype(str).str.strip().str.lower()
+        + "_"
+        + tahun
+    )
+    return vin.where(~kosong, fallback).to_numpy()
+
+
+grup = buat_grup_vin(df)
+gss_test = GroupShuffleSplit(n_splits=1, test_size=cfg.TEST_SIZE, random_state=SEED)
+dev_idx, test_idx = next(gss_test.split(df, groups=grup))
+gss_val = GroupShuffleSplit(n_splits=1, test_size=cfg.VAL_SIZE, random_state=SEED)
+fit_sub, val_sub = next(gss_val.split(df.iloc[dev_idx], groups=grup[dev_idx]))
+fit_idx, val_idx = dev_idx[fit_sub], dev_idx[val_sub]
+
+for a, b, nama in [(fit_idx, val_idx, "fit-val"), (fit_idx, test_idx, "fit-test"), (val_idx, test_idx, "val-test")]:
+    irisan = len(set(grup[a]) & set(grup[b]))
+    assert irisan == 0, f"Kebocoran grup {nama}: {irisan}"
+
+batas_atas = float(np.percentile(df.iloc[fit_idx]["price"], cfg.HARGA_PERSENTIL))
+df_fit = df.iloc[fit_idx]
+df_val = df.iloc[val_idx]
+df_test = df.iloc[test_idx]
+n_sebelum = (len(df_fit), len(df_val), len(df_test))
+df_fit = df_fit[df_fit["price"] <= batas_atas]
+df_val = df_val[df_val["price"] <= batas_atas]
+df_test = df_test[df_test["price"] <= batas_atas]
+
+grup_fit = buat_grup_vin(df_fit)
+print(f"batas atas p{cfg.HARGA_PERSENTIL} (dari fit): ${batas_atas:,.2f}")
+print(f"fit {n_sebelum[0]:,} -> {len(df_fit):,} | val {n_sebelum[1]:,} -> {len(df_val):,} | test {n_sebelum[2]:,} -> {len(df_test):,}")
+print(f"proporsi: fit {len(df_fit)/len(df)*100:.1f}% | val {len(df_val)/len(df)*100:.1f}% | test {len(df_test)/len(df)*100:.1f}%")
+============================== CELL 10 (markdown) ==============================
+## 5. Features: one shared matrix for every model
+
+Purpose: fit-only median imputation, 5-fold group out-of-fold smoothed target
+encoding (smooth=20), frequency encoding, and one-hot vocabulary, exactly the
+leakage-safe recipe of `tahap2_fitur.py`. CatBoost receives this same numeric
+matrix instead of raw categoricals, which is the main fix versus the old
+pipeline.
+============================== CELL 11 (code) ==============================
+def normalisasi_teks(nilai):
+    if pd.isna(nilai) or nilai is None:
+        return "missing"
+    s = str(nilai).strip().lower()
+    return s if s and s not in {"nan", "none", "unknown"} else "missing"
+
+
+def hitung_median_fit(data_fit, kolom):
+    medians = {}
+    for col in kolom:
+        seri = pd.to_numeric(data_fit[col], errors="coerce")
+        val = float(seri.median())
+        medians[col] = val if not np.isnan(val) else 0.0
+    return medians
+
+
+def susun_fitur(data, median_train):
+    d = data.copy()
+    for kol in cfg.FITUR_KATEGORI_LOW + cfg.FITUR_KATEGORI_HIGH:
+        if kol not in d.columns:
+            d[kol] = "missing"
+        else:
+            d[kol] = d[kol].apply(normalisasi_teks).astype(object)
+    d["condition"] = d["condition"].replace({"missing": "unknown"})
+    for kol in cfg.FITUR_NUMERIK:
+        if kol not in d.columns:
+            d[kol] = float(median_train.get(kol, 0.0))
+        else:
+            d[kol] = (
+                pd.to_numeric(d[kol], errors="coerce")
+                .fillna(float(median_train.get(kol, 0.0)))
+                .astype(float)
+            )
+    return d[cfg.FITUR_CRAIGSLIST]
+
+
+def tambah_fitur_turunan(X):
+    d = X.copy()
+    year = pd.to_numeric(d["year"], errors="coerce").astype(float)
+    odo = pd.to_numeric(d["odometer"], errors="coerce").astype(float)
+    umur = np.maximum(0.0, TAHUN_REFERENSI - year)
+    d["vehicle_age"] = umur
+    d["log_odometer"] = np.log1p(np.maximum(0.0, odo))
+    d["miles_per_year"] = odo / np.maximum(umur, 1.0)
+    d["brand_model"] = (
+        d["manufacturer"].astype(str) + "_" + d["model"].astype(str)
+    ).astype(object)
+    return d
+
+
+def fit_preprocessor(X_fit, y_fit, grup_data, smooth=20.0, n_splits=5):
+    X_eng = tambah_fitur_turunan(X_fit)
+    y_arr = np.asarray(y_fit, dtype=np.float64)
+    global_mean = float(np.mean(y_arr))
+    n_rows = len(X_eng)
+
+    num_cols = ["year", "odometer", "vehicle_age", "log_odometer", "miles_per_year"]
+    te_cols = ["manufacturer", "model", "brand_model"]
+
+    blocks = [X_eng[num_cols].to_numpy(dtype=np.float32)]
+    feature_names = list(num_cols)
+
+    gkf = GroupKFold(n_splits=n_splits)
+    te_maps, freq_maps = {}, {}
+
+    for col in te_cols:
+        vals = X_eng[col].astype(str).to_numpy()
+        oof_te = np.empty(n_rows, dtype=np.float64)
+        for tr_i, va_i in gkf.split(vals, y_arr, groups=grup_data):
+            stats = (
+                pd.DataFrame({"k": vals[tr_i], "y": y_arr[tr_i]})
+                .groupby("k")["y"]
+                .agg(["mean", "count"])
+            )
+            mp = (stats["mean"] * stats["count"] + global_mean * smooth) / (stats["count"] + smooth)
+            oof_te[va_i] = pd.Series(vals[va_i]).map(mp).fillna(global_mean).to_numpy()
+
+        stats_full = pd.DataFrame({"k": vals, "y": y_arr}).groupby("k")["y"].agg(["mean", "count"])
+        mp_full = (stats_full["mean"] * stats_full["count"] + global_mean * smooth) / (
+            stats_full["count"] + smooth
+        )
+        freq_full = stats_full["count"] / float(n_rows)
+
+        te_maps[col] = {str(k): float(v) for k, v in mp_full.items()}
+        freq_maps[col] = {str(k): float(v) for k, v in freq_full.items()}
+        tr_freq = pd.Series(vals).map(freq_maps[col]).fillna(0.0).to_numpy()
+
+        blocks.append(oof_te.reshape(-1, 1).astype(np.float32))
+        blocks.append(tr_freq.reshape(-1, 1).astype(np.float32))
+        feature_names.extend([f"{col}_te", f"{col}_freq"])
+
+    ohe_vocab = {}
+    for col in cfg.FITUR_KATEGORI_LOW:
+        cats = sorted(X_eng[col].astype(str).unique().tolist())
+        ohe_vocab[col] = cats
+        seri = X_eng[col].astype(str)
+        for cat in cats:
+            blocks.append((seri == cat).to_numpy(dtype=np.float32).reshape(-1, 1))
+            feature_names.append(f"{col}__{cat}")
+
+    artifacts = {
+        "global_mean": global_mean,
+        "numeric_cols": num_cols,
+        "te_cols": te_cols,
+        "te_maps": te_maps,
+        "freq_maps": freq_maps,
+        "low_card_cols": list(cfg.FITUR_KATEGORI_LOW),
+        "ohe_vocab": ohe_vocab,
+        "feature_names": feature_names,
+    }
+    return np.hstack(blocks), artifacts
+
+
+def transform_preprocessor(X, artifacts):
+    X_eng = tambah_fitur_turunan(X)
+    blocks = [X_eng[artifacts["numeric_cols"]].to_numpy(dtype=np.float32)]
+    global_mean = float(artifacts["global_mean"])
+
+    for col in artifacts["te_cols"]:
+        seri = X_eng[col].astype(str)
+        te_arr = seri.map(artifacts["te_maps"][col]).fillna(global_mean).to_numpy(dtype=np.float32)
+        freq_arr = seri.map(artifacts["freq_maps"][col]).fillna(0.0).to_numpy(dtype=np.float32)
+        blocks.append(te_arr.reshape(-1, 1))
+        blocks.append(freq_arr.reshape(-1, 1))
+
+    for col in artifacts["low_card_cols"]:
+        seri = X_eng[col].astype(str)
+        for cat in artifacts["ohe_vocab"][col]:
+            blocks.append((seri == cat).to_numpy(dtype=np.float32).reshape(-1, 1))
+
+    return np.hstack(blocks)
+
+
+medians = hitung_median_fit(df_fit, cfg.FITUR_NUMERIK)
+X_fit_df = susun_fitur(df_fit, medians)
+X_val_df = susun_fitur(df_val, medians)
+X_test_df = susun_fitur(df_test, medians)
+
+y_fit = df_fit["price"].to_numpy(dtype=float)
+y_val = df_val["price"].to_numpy(dtype=float)
+y_test = df_test["price"].to_numpy(dtype=float)
+
+X_fit, artifacts = fit_preprocessor(X_fit_df, y_fit, grup_fit)
+X_val = transform_preprocessor(X_val_df, artifacts)
+X_test = transform_preprocessor(X_test_df, artifacts)
+
+print(f"fit {X_fit.shape} | val {X_val.shape} | test {X_test.shape}")
+print(f"fitur: {len(artifacts['feature_names'])} kolom (identik untuk ketiga model)")
+============================== CELL 12 (markdown) ==============================
+## 6. Tuning: 8 randomized trials per algorithm
+
+Purpose: equal budget for all three algorithms. One seeded RandomState (42)
+per model draws 8 configurations from the documented spaces below, every trial
+trains with the same early-stopping patience on the same validation split, and
+the trial with the lowest validation RMSE wins. No hand-written hyperparameters.
+============================== CELL 13 (code) ==============================
+RUANG_PARAMETER = {
+    "CatBoost": {
+        "depth": ("int", 4, 10),
+        "learning_rate": ("log", 0.05, 0.3),
+        "l2_leaf_reg": ("log", 1.0, 10.0),
+        "random_strength": ("unif", 0.0, 10.0),
+    },
+    "XGBoost": {
+        "max_depth": ("int", 4, 10),
+        "learning_rate": ("log", 0.05, 0.3),
+        "min_child_weight": ("log", 1.0, 10.0),
+        "reg_lambda": ("log", 0.1, 10.0),
+        "subsample": ("unif", 0.6, 1.0),
+        "colsample_bytree": ("unif", 0.6, 1.0),
+    },
+    "LightGBM": {
+        "max_depth": ("int", 3, 12),
+        "num_leaves": ("logint", 15, 127),
+        "learning_rate": ("log", 0.05, 0.3),
+        "min_child_samples": ("int", 5, 100),
+        "reg_lambda": ("log", 0.1, 10.0),
+        "subsample": ("unif", 0.6, 1.0),
+        "colsample_bytree": ("unif", 0.6, 1.0),
+    },
+}
+
+
+def acak_parameter(ruang, rng):
+    hasil = {}
+    for nama, (tipe, a, b) in ruang.items():
+        if tipe == "int":
+            hasil[nama] = int(rng.randint(a, b + 1))
+        elif tipe == "logint":
+            hasil[nama] = int(round(float(np.exp(rng.uniform(np.log(a), np.log(b))))))
+        elif tipe == "log":
+            hasil[nama] = float(np.exp(rng.uniform(np.log(a), np.log(b))))
+        else:
+            hasil[nama] = float(rng.uniform(a, b))
+    return hasil
+
+
+def buat_model(nama, params, tujuan="mean", alpha=None):
+    if nama == "CatBoost":
+        loss = "RMSE" if tujuan == "mean" else f"Quantile:alpha={alpha}"
+        return CatBoostRegressor(
+            loss_function=loss,
+            iterations=cfg.N_ESTIMATORS_MAX,
+            early_stopping_rounds=cfg.EARLY_STOPPING_ROUNDS,
+            random_seed=SEED,
+            thread_count=-1,
+            verbose=False,
+            **params,
+        )
+    if nama == "XGBoost":
+        kw = dict(
+            n_estimators=cfg.N_ESTIMATORS_MAX,
+            tree_method="hist",
+            device="cpu",
+            early_stopping_rounds=cfg.EARLY_STOPPING_ROUNDS,
+            random_state=SEED,
+            n_jobs=-1,
+            verbosity=0,
+        )
+        if tujuan != "mean":
+            kw.update(objective="reg:quantileerror", quantile_alpha=alpha)
+        return XGBRegressor(**kw, **params)
+    kw = dict(
+        n_estimators=cfg.N_ESTIMATORS_MAX,
+        random_state=SEED,
+        n_jobs=-1,
+        verbosity=-1,
+        subsample_freq=1,
+    )
+    if tujuan != "mean":
+        kw.update(objective="quantile", alpha=alpha)
+    return LGBMRegressor(**kw, **params)
+
+
+def latih_model(nama, model, X, y, Xv, yv):
+    if nama == "LightGBM":
+        model.fit(
+            X,
+            y,
+            eval_X=Xv,
+            eval_y=yv,
+            callbacks=[lgb.early_stopping(cfg.EARLY_STOPPING_ROUNDS, verbose=False)],
+        )
+    elif nama == "XGBoost":
+        model.fit(X, y, eval_set=[(Xv, yv)], verbose=False)
+    else:
+        model.fit(X, y, eval_set=(Xv, yv), use_best_model=True)
+    return model
+
+
+hasil_tuning = {}
+parameter_terbaik = {}
+model_terbaik = {}
+
+for nama in cfg.MODEL_NAMES:
+    rng = np.random.RandomState(SEED)
+    trial_list = []
+    model_best, params_best, rmse_best = None, None, np.inf
+    for i in range(cfg.N_ITER):
+        params = acak_parameter(RUANG_PARAMETER[nama], rng)
+        t0 = time.time()
+        model = latih_model(nama, buat_model(nama, params), X_fit, y_fit, X_val, y_val)
+        rmse = float(np.sqrt(mean_squared_error(y_val, model.predict(X_val))))
+        trial_list.append(
+            {
+                "trial": i + 1,
+                "params": params,
+                "val_rmse": round(rmse, 2),
+                "durasi_detik": round(time.time() - t0, 1),
+            }
+        )
+        if rmse < rmse_best:
+            rmse_best, model_best, params_best = rmse, model, params
+    hasil_tuning[nama] = trial_list
+    model_terbaik[nama] = model_best
+    parameter_terbaik[nama] = params_best
+    print(f"\n=== {nama}: {cfg.N_ITER} trials, terbaik val RMSE {rmse_best:,.2f} ===")
+    print(pd.DataFrame(trial_list).to_string(index=False))
+============================== CELL 14 (markdown) ==============================
+## 7. Final models: mean plus q10 and q90
+
+Purpose: the winning mean model from tuning is reused as the final mean model
+(same seed, same split), and q10/q90 quantile models are trained for every
+algorithm with that algorithm's best parameters, same patience, same seed.
+============================== CELL 15 (code) ==============================
+model_final = {}
+
+
+def jumlah_pohon(nama, model):
+    if nama == "XGBoost":
+        return int(model.best_iteration) + 1
+    if nama == "CatBoost":
+        return int(model.tree_count_)
+    return int(model.best_iteration_)
+
+
+for nama in cfg.MODEL_NAMES:
+    model_final[nama] = {"mean": model_terbaik[nama]}
+    print(f"{nama} mean: {jumlah_pohon(nama, model_terbaik[nama])} pohon (trial terbaik)")
+    for alpha in cfg.QUANTILE:
+        t0 = time.time()
+        model = latih_model(
+            nama,
+            buat_model(nama, parameter_terbaik[nama], tujuan="quantile", alpha=alpha),
+            X_fit,
+            y_fit,
+            X_val,
+            y_val,
+        )
+        model_final[nama][f"q{int(alpha * 100)}"] = model
+        print(
+            f"{nama} q{int(alpha * 100)}: {jumlah_pohon(nama, model)} pohon ({time.time() - t0:.0f} detik)"
+        )
+============================== CELL 16 (markdown) ==============================
+## 8. Test evaluation
+
+Purpose: one pass over the locked test partition. Regression metrics follow
+`metrik_evaluasi.py` exactly; quantile metrics report coverage of the
+[q10, q90] interval, average width, and pinball loss.
+============================== CELL 17 (code) ==============================
+def metrik_regresi(y_true, y_pred, n_features=None):
+    yt = np.asarray(y_true, dtype=np.float64).ravel()
+    yp = np.asarray(y_pred, dtype=np.float64).ravel()
+
+    err = yp - yt
+    abs_err = np.abs(err)
+
+    mae = float(mean_absolute_error(yt, yp))
+    rmse = float(np.sqrt(mean_squared_error(yt, yp)))
+    medae = float(median_absolute_error(yt, yp))
+    r2 = float(r2_score(yt, yp))
+    mbe = float(np.mean(err))
+    p95_err = float(np.percentile(abs_err, 95))
+
+    n = len(yt)
+    if n_features is not None and n > n_features + 1:
+        adj_r2 = float(1.0 - (1.0 - r2) * (n - 1) / (n - n_features - 1))
+    else:
+        adj_r2 = r2
+
+    mask_pos = yt > 0
+    if np.any(mask_pos):
+        rel_err = abs_err[mask_pos] / yt[mask_pos]
+        mape_pct = float(np.mean(rel_err) * 100.0)
+        mdape_pct = float(np.median(rel_err) * 100.0)
+        within_15_pct = float(np.mean(rel_err <= 0.15) * 100.0)
+        within_20_pct = float(np.mean(rel_err <= 0.20) * 100.0)
+    else:
+        mape_pct = mdape_pct = within_15_pct = within_20_pct = 0.0
+
+    denom = np.abs(yt) + np.abs(yp)
+    mask_smape = denom > 0
+    if np.any(mask_smape):
+        smape_pct = float(np.mean(200.0 * abs_err[mask_smape] / denom[mask_smape]))
+    else:
+        smape_pct = 0.0
+
+    rmsle = float(
+        np.sqrt(np.mean((np.log1p(np.maximum(0.0, yp)) - np.log1p(np.maximum(0.0, yt))) ** 2))
+    )
+
+    return {
+        "mae": round(mae, 2),
+        "rmse": round(rmse, 2),
+        "medae": round(medae, 2),
+        "r2": round(r2, 4),
+        "adj_r2": round(adj_r2, 4),
+        "mape_pct": round(mape_pct, 2),
+        "mdape_pct": round(mdape_pct, 2),
+        "smape_pct": round(smape_pct, 2),
+        "rmsle": round(rmsle, 4),
+        "p95_error": round(p95_err, 2),
+        "within_15_pct": round(within_15_pct, 2),
+        "within_20_pct": round(within_20_pct, 2),
+        "mbe": round(mbe, 2),
+    }
+
+
+def metrik_kuantil(y_true, pred_q10, pred_q90):
+    yt = np.asarray(y_true, dtype=np.float64).ravel()
+    q10 = np.minimum(
+        np.asarray(pred_q10, dtype=np.float64).ravel(),
+        np.asarray(pred_q90, dtype=np.float64).ravel(),
+    )
+    q90 = np.maximum(
+        np.asarray(pred_q10, dtype=np.float64).ravel(),
+        np.asarray(pred_q90, dtype=np.float64).ravel(),
+    )
+    cakupan = float(np.mean((yt >= q10) & (yt <= q90)) * 100.0)
+    lebar = float(np.mean(q90 - q10))
+    pinball10 = float(np.mean(np.maximum(0.10 * (yt - q10), (0.10 - 1.0) * (yt - q10))))
+    pinball90 = float(np.mean(np.maximum(0.90 * (yt - q90), (0.90 - 1.0) * (yt - q90))))
+    return {
+        "cakupan_90": round(cakupan, 2),
+        "lebar_rentang_usd": round(lebar, 2),
+        "pinball_q10": round(pinball10, 2),
+        "pinball_q90": round(pinball90, 2),
+    }
+
+
+hasil_test = {}
+print(f"{'model':<10} {'RMSE':>10} {'MAE':>10} {'R2':>8} {'cakupan%':>9} {'lebar USD':>12}")
+for nama in cfg.MODEL_NAMES:
+    pred = model_final[nama]["mean"].predict(X_test)
+    q10 = model_final[nama]["q10"].predict(X_test)
+    q90 = model_final[nama]["q90"].predict(X_test)
+    reg = metrik_regresi(y_test, pred, n_features=X_test.shape[1])
+    kui = metrik_kuantil(y_test, q10, q90)
+    hasil_test[nama] = {"regresi": reg, "kuantil": kui}
+    print(
+        f"{nama:<10} {reg['rmse']:>10,.2f} {reg['mae']:>10,.2f} {reg['r2']:>8.4f} "
+        f"{kui['cakupan_90']:>9.2f} {kui['lebar_rentang_usd']:>12,.2f}"
+    )
+============================== CELL 18 (markdown) ==============================
+## 9. CIS external validation: one locked pass
+
+Purpose: read the 5 GB CIS file out-of-core with DuckDB, drop new listings and
+every VIN whose isNew status is inconsistent, keep the latest row per VIN, then
+apply the Craigslist-derived price bounds and the same preprocessor. The three
+models stay locked: no retraining, no parameter changes.
+============================== CELL 19 (code) ==============================
+jalur_cis = str(cfg.DATA_CIS).replace("\\", "/")
+KEPALA = set(pd.read_csv(cfg.DATA_CIS, nrows=0).columns)
+PETA_KOLOM = {
+    "manufacturer": ("manufacturer", "brandName", "vf_Manufacturer"),
+    "model": ("model", "modelName", "vf_Model"),
+    "year": ("year", "vf_ModelYear"),
+    "transmission": ("transmission", "vf_TransmissionStyle"),
+    "fuel": ("fuel", "vf_FuelTypePrimary"),
+    "body_class": ("body_class", "vf_BodyClass"),
+    "cylinders": ("cylinders", "vf_EngineCylinders"),
+    "drive": ("drive", "vf_DriveType"),
+}
+kolom = {}
+for tujuan, kandidat in PETA_KOLOM.items():
+    for k in kandidat:
+        if k in KEPALA:
+            kolom[tujuan] = k
+            break
+    else:
+        raise FileNotFoundError(f"Kolom {tujuan} tidak ada di file CIS")
+pilih = ", ".join(f'"{kolom[k]}" AS {k}' for k in PETA_KOLOM)
+
+if "isNew" in KEPALA:
+    sql_cis = f'''
+    WITH dasar AS (
+      SELECT vin, CAST(askPrice AS DOUBLE) AS askPrice, CAST(mileage AS DOUBLE) AS mileage,
+             lastSeen, color, {pilih}, LOWER(CAST(isNew AS VARCHAR)) AS is_new
+      FROM read_csv_auto('{jalur_cis}')
+    ),
+    vin_campuran AS (
+      SELECT vin FROM dasar GROUP BY vin HAVING COUNT(DISTINCT is_new) > 1
+    ),
+    satu_vin AS (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY vin ORDER BY lastSeen DESC) AS urut
+      FROM dasar
+      WHERE is_new = 'false' AND vin NOT IN (SELECT vin FROM vin_campuran)
+    )
+    SELECT vin, askPrice, mileage, manufacturer, model, year, color,
+           transmission, fuel, body_class, cylinders, drive
+    FROM satu_vin WHERE urut = 1
+    '''
+else:
+    sql_cis = f'''
+    WITH dasar AS (
+      SELECT vin, CAST(askPrice AS DOUBLE) AS askPrice, CAST(mileage AS DOUBLE) AS mileage,
+             lastSeen, color, {pilih}
+      FROM read_csv_auto('{jalur_cis}')
+    ),
+    satu_vin AS (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY vin ORDER BY lastSeen DESC) AS urut
+      FROM dasar
+    )
+    SELECT vin, askPrice, mileage, manufacturer, model, year, color,
+           transmission, fuel, body_class, cylinders, drive
+    FROM satu_vin WHERE urut = 1
+    '''
+
+t0 = time.time()
+cis_raw = duckdb.sql(sql_cis).df()
+print(f"CIS terpilih: {len(cis_raw):,} baris ({time.time() - t0:.0f} detik)")
+============================== CELL 20 (code) ==============================
+def petakan_transmisi(val):
+    s = str(val).lower()
+    if "manual" in s:
+        return "manual"
+    if "auto" in s or "cvt" in s or "amt" in s or "dct" in s:
+        return "automatic"
+    return "other"
+
+
+def petakan_fuel(val):
+    s = str(val).lower()
+    if "gas" in s or "ffv" in s or "ethanol" in s or "petrol" in s:
+        return "gas"
+    if "diesel" in s:
+        return "diesel"
+    if "elec" in s:
+        return "electric"
+    if "hyb" in s:
+        return "hybrid"
+    return "other"
+
+
+def petakan_tipe(val):
+    s = str(val).lower()
+    if "suv" in s or "sport utility" in s:
+        return "suv"
+    if "sedan" in s:
+        return "sedan"
+    if "truck" in s or "pickup" in s:
+        return "truck"
+    if "coupe" in s:
+        return "coupe"
+    if "hatchback" in s or "liftback" in s:
+        return "hatchback"
+    if "van" in s or "minivan" in s:
+        return "van"
+    if "wagon" in s:
+        return "wagon"
+    if "convert" in s or "cabrio" in s:
+        return "convertible"
+    return "other"
+
+
+def petakan_silinder(val):
+    if pd.isna(val):
+        return "other"
+    try:
+        n = int(float(val))
+        if n in [3, 4, 5, 6, 8, 10, 12]:
+            return f"{n} cylinders"
+    except (ValueError, TypeError):
+        pass
+    return "other"
+
+
+def petakan_drive(val):
+    s = str(val).lower()
+    if "4wd" in s or "4x4" in s or "awd" in s:
+        return "4wd"
+    if "fwd" in s or "front" in s:
+        return "fwd"
+    if "rwd" in s or "rear" in s:
+        return "rwd"
+    return "other"
+
+
+def petakan_warna(val):
+    s = str(val).lower().strip()
+    warna_valid = {"white", "black", "silver", "grey", "gray", "blue", "red", "green", "brown", "yellow"}
+    if s in warna_valid:
+        return "grey" if s == "gray" else s
+    return "unknown"
+
+
+cis = pd.DataFrame(
+    {
+        "price": pd.to_numeric(cis_raw["askPrice"], errors="coerce").astype(float),
+        "year": pd.to_numeric(cis_raw["year"], errors="coerce"),
+        "odometer": pd.to_numeric(cis_raw["mileage"], errors="coerce").where(
+            lambda s: s.between(cfg.ODOMETER_MIN, cfg.ODOMETER_MAKS), np.nan
+        ),
+        "manufacturer": cis_raw["manufacturer"].fillna("unknown").astype(str).str.lower().str.strip(),
+        "model": cis_raw["model"].fillna("unknown").astype(str).str.lower().str.strip(),
+        "transmission": cis_raw["transmission"].apply(petakan_transmisi),
+        "fuel": cis_raw["fuel"].apply(petakan_fuel),
+        "type": cis_raw["body_class"].apply(petakan_tipe),
+        "cylinders": cis_raw["cylinders"].apply(petakan_silinder),
+        "drive": cis_raw["drive"].apply(petakan_drive),
+        "paint_color": cis_raw["color"].apply(petakan_warna),
+        "VIN": cis_raw["vin"].fillna("").astype(str).str.lower().str.strip(),
+    }
+)
+n_awal_cis = len(cis)
+cis = cis[cis["price"] >= cfg.HARGA_MIN]
+cis = cis[cis["year"].between(cfg.TAHUN_MIN, cfg.TAHUN_MAKS)]
+cis = cis[cis["price"] <= batas_atas]
+print(f"CIS bersih: {n_awal_cis:,} -> {len(cis):,} baris (batas ${cfg.HARGA_MIN:.0f}-${batas_atas:,.0f})")
+
+X_cis_df = susun_fitur(cis, medians)
+X_cis = transform_preprocessor(X_cis_df, artifacts)
+y_cis = cis["price"].to_numpy(dtype=float)
+print(f"matriks CIS: {X_cis.shape}")
+============================== CELL 21 (code) ==============================
+hasil_cis = {}
+print(f"{'model':<10} {'RMSE':>10} {'MAE':>10} {'R2':>8} {'cakupan%':>9} {'lebar USD':>12}")
+for nama in cfg.MODEL_NAMES:
+    pred = model_final[nama]["mean"].predict(X_cis)
+    q10 = model_final[nama]["q10"].predict(X_cis)
+    q90 = model_final[nama]["q90"].predict(X_cis)
+    reg = metrik_regresi(y_cis, pred, n_features=X_cis.shape[1])
+    kui = metrik_kuantil(y_cis, q10, q90)
+    hasil_cis[nama] = {"regresi": reg, "kuantil": kui}
+    print(
+        f"{nama:<10} {reg['rmse']:>10,.2f} {reg['mae']:>10,.2f} {reg['r2']:>8.4f} "
+        f"{kui['cakupan_90']:>9.2f} {kui['lebar_rentang_usd']:>12,.2f}"
+    )
+============================== CELL 22 (markdown) ==============================
+## 10. Final results
+
+Purpose: one printed table (test metrics plus the CIS column) and the full
+machine-readable record in `hasil/hasil_setara.json`.
+============================== CELL 23 (code) ==============================
+baris_tabel = []
+for nama in cfg.MODEL_NAMES:
+    t = hasil_test[nama]
+    c = hasil_cis[nama]
+    baris_tabel.append(
+        {
+            "model": nama,
+            "rmse": t["regresi"]["rmse"],
+            "mae": t["regresi"]["mae"],
+            "r2": t["regresi"]["r2"],
+            "cakupan_q10_q90": t["kuantil"]["cakupan_90"],
+            "lebar_rentang": t["kuantil"]["lebar_rentang_usd"],
+            "cis_rmse": c["regresi"]["rmse"],
+            "cis_cakupan": c["kuantil"]["cakupan_90"],
+        }
+    )
+
+tabel_akhir = pd.DataFrame(baris_tabel)
+print("=" * 78)
+print("TABEL AKHIR: PERBANDINGAN SETARA (test Craigslist + validasi CIS)")
+print("=" * 78)
+print(tabel_akhir.to_string(index=False))
+
+payload = {
+    "meta": {
+        "python": sys.version.split()[0],
+        "pustaka": {
+            "numpy": np.__version__,
+            "pandas": pd.__version__,
+            "scikit-learn": sklearn.__version__,
+            "catboost": catboost.__version__,
+            "xgboost": xgboost.__version__,
+            "lightgbm": lightgbm.__version__,
+            "duckdb": duckdb.__version__,
+        },
+        "random_state": SEED,
+        "n_iter": cfg.N_ITER,
+        "early_stopping_rounds": cfg.EARLY_STOPPING_ROUNDS,
+        "n_estimators_maks": cfg.N_ESTIMATORS_MAX,
+        "durasi_total_detik": round(time.time() - t_mulai, 1),
+    },
+    "protokol": {
+        "harga_min": cfg.HARGA_MIN,
+        "batas_atas_p999": round(batas_atas, 2),
+        "persentil_atas": cfg.HARGA_PERSENTIL,
+        "tahun": [cfg.TAHUN_MIN, cfg.TAHUN_MAKS],
+        "odometer": [cfg.ODOMETER_MIN, cfg.ODOMETER_MAKS],
+        "test_size": cfg.TEST_SIZE,
+        "val_size": cfg.VAL_SIZE,
+        "fitur_numerik": cfg.FITUR_NUMERIK,
+        "fitur_kategori_low": cfg.FITUR_KATEGORI_LOW,
+        "fitur_kategori_high": cfg.FITUR_KATEGORI_HIGH,
+        "jumlah_baris": {
+            "craigslist_mentah": int(len(df_mentah)),
+            "craigslist_bersih": int(len(df)),
+            "fit": int(len(df_fit)),
+            "val": int(len(df_val)),
+            "test": int(len(df_test)),
+            "cis": int(len(cis)),
+        },
+        "jumlah_fitur_matriks": int(X_fit.shape[1]),
+    },
+    "tuning": {
+        nama: {
+            "trials": hasil_tuning[nama],
+            "parameter_terbaik": parameter_terbaik[nama],
+        }
+        for nama in cfg.MODEL_NAMES
+    },
+    "evaluasi_test": {
+        nama: {
+            **hasil_test[nama],
+            "pohon": {tujuan: jumlah_pohon(nama, model) for tujuan, model in model_final[nama].items()},
+        }
+        for nama in cfg.MODEL_NAMES
+    },
+    "evaluasi_cis": {nama: hasil_cis[nama] for nama in cfg.MODEL_NAMES},
+    "tabel_akhir": baris_tabel,
+}
+
+cfg.HASIL_DIR.mkdir(parents=True, exist_ok=True)
+cfg.HASIL_JSON.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+print(f"\nTersimpan: {cfg.HASIL_JSON}")
+print(f"Total durasi: {time.time() - t_mulai:.0f} detik")

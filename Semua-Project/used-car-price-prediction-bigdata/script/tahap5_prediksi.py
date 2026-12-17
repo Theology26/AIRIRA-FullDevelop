@@ -35,6 +35,14 @@ def _muat_artifacts_craigslist():
 
 
 @lru_cache(maxsize=1)
+def _muat_artifacts_final():
+    jalur_art = config.MODEL_FINAL_DIR / "preprocessor_artifacts.json"
+    if jalur_art.exists():
+        return muat_preprocessor_artifacts(jalur_art)
+    return None
+
+
+@lru_cache(maxsize=1)
 def _muat_metadata_bigdata():
     jalur_meta = config.MODEL_BD_DIR / "metrik_model.json"
     if jalur_meta.exists():
@@ -43,8 +51,29 @@ def _muat_metadata_bigdata():
     return {}
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def muat_model(varian="craigslist"):
+    if varian == "final":
+        folder = config.MODEL_FINAL_DIR
+        jalur_mean = folder / "catboost_mean.cbm"
+        if not jalur_mean.exists():
+            raise FileNotFoundError(
+                f"Model final belum diekspor di: {jalur_mean} "
+                "(jalankan `python Latih_Model_Setara.py full`)"
+            )
+        cbm_mean = CatBoostRegressor()
+        cbm_mean.load_model(str(jalur_mean))
+        model_xgb = xgb.XGBRegressor()
+        model_xgb.load_model(bytearray((folder / "xgboost_model.json").read_bytes()))
+        model_lgb = lgb.Booster(
+            model_str=(folder / "lightgbm_model.txt").read_text(encoding="utf-8")
+        )
+        xgb_q10 = xgb.XGBRegressor()
+        xgb_q10.load_model(bytearray((folder / "xgboost_q10.json").read_bytes()))
+        xgb_q90 = xgb.XGBRegressor()
+        xgb_q90.load_model(bytearray((folder / "xgboost_q90.json").read_bytes()))
+        return cbm_mean, model_xgb, model_lgb, xgb_q10, xgb_q90
+
     folder = config.MODEL_BD_DIR if varian == "bigdata" else config.MODEL_CL_DIR
     jalur_mean = folder / "catboost_mean.cbm"
     if not jalur_mean.exists():
@@ -78,9 +107,41 @@ def _encode_legacy_fallback(X):
     raise FileNotFoundError("Preprocessor artifacts maupun peta_kategori.json tidak ditemukan.")
 
 
+def matriks_final(df, artifacts):
+    """Matriks 77 kolom protokol final untuk satu atau banyak baris mobil."""
+    X = susun_fitur_craigslist(df, median_train=artifacts.get("medians"))
+    # Susun fitur protokol mengganti condition "missing" -> "unknown" sebelum OHE
+    X["condition"] = X["condition"].replace({"missing": "unknown"})
+    return transform_tabular_preprocessor(X, artifacts)
+
+
 def prediksi_harga_mobil(data_mobil, varian="craigslist"):
     df_single = pd.DataFrame([data_mobil])
-    if varian == "bigdata":
+    if varian == "final":
+        cbm_mean, model_xgb, model_lgb, xgb_q10, xgb_q90 = muat_model("final")
+        artifacts = _muat_artifacts_final()
+        if artifacts is None:
+            raise FileNotFoundError(
+                "preprocessor_artifacts.json model final tidak ditemukan "
+                "(jalankan `python Latih_Model_Setara.py full`)"
+            )
+        X_encoded = matriks_final(df_single, artifacts)
+        prediksi_model = {
+            "CatBoost": float(cbm_mean.predict(X_encoded)[0]),
+            "XGBoost": float(model_xgb.predict(X_encoded)[0]),
+            "LightGBM": float(model_lgb.predict(X_encoded)[0]),
+        }
+        nilai_model = list(prediksi_model.values())
+        pred_mean = float(np.median(nilai_model))
+        cal = (artifacts.get("calibrasi") or {}).get("XGBoost", {})
+        pred_q10 = float(xgb_q10.predict(X_encoded)[0])
+        pred_q90 = float(xgb_q90.predict(X_encoded)[0])
+        if cal.get("keputusan") == "terapkan":
+            pred_q10 += float(cal.get("delta_q10", 0.0))
+            pred_q90 += float(cal.get("delta_q90", 0.0))
+        batas_bawah = min(pred_q10, pred_q90)
+        batas_atas = max(pred_q10, pred_q90)
+    elif varian == "bigdata":
         cbm_mean, cbm_q10, cbm_q90 = muat_model(varian)
         meta = _muat_metadata_bigdata()
         medians = meta.get("medians")
@@ -125,7 +186,7 @@ def prediksi_harga_mobil(data_mobil, varian="craigslist"):
         else:
             posisi_listing = (
                 "WAJAR (Berada dalam interval nominal 80% [q10, q90])"
-                if varian == "bigdata"
+                if varian in ("bigdata", "final")
                 else "WAJAR (Berada dalam rentang kesepakatan 3 model)"
             )
 
@@ -144,7 +205,7 @@ def prediksi_harga_mobil(data_mobil, varian="craigslist"):
 
 def main():
     parser = argparse.ArgumentParser(description="Antarmuka Prediksi Harga Mobil: CarPrice AI")
-    parser.add_argument("--model", choices=["craigslist", "bigdata"], default="craigslist", help="Varian model")
+    parser.add_argument("--model", choices=["final", "craigslist", "bigdata"], default="final", help="Varian model")
     parser.add_argument("--tahun", type=int, default=2018, help="Tahun perakitan mobil")
     parser.add_argument("--odometer", type=float, default=None, help="Jarak tempuh (mil)")
     parser.add_argument("--km", type=float, default=None, help="Jarak tempuh (kilometer)")
@@ -200,7 +261,7 @@ def main():
         print(f"    {nama:10}: {format_usd(nilai)} ({format_rupiah(nilai)})")
     print("-" * 68)
     print(f"[1] HARGA KONSENSUS : {format_usd(hasil['estimasi_usd'])} ({hasil['estimasi_idr']})")
-    if args.model == "craigslist":
+    if args.model in ("craigslist", "final"):
         print("    -> Median dari tiga estimasi model")
     else:
         print("    -> Estimasi titik CatBoost")
@@ -209,6 +270,8 @@ def main():
     print("-" * 68)
     if args.model == "craigslist":
         print("Rentang di atas menunjukkan sebaran kesepakatan tiga model, bukan interval kepastian statistik.")
+    elif args.model == "final":
+        print("Rentang di atas adalah interval nominal 80% XGBoost [q10, q90] setelah kalibrasi irisan kalibrasi.")
     else:
         print("Rentang di atas berasal dari interval nominal 80% CatBoost [q10, q90] (sekitar 8 dari 10 mobil sejenis).")
     if hasil["posisi_listing"]:

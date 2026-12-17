@@ -1,0 +1,1381 @@
+{
+  "meta": {
+    "waktu_run": "2026-12-16T01:16:50+07:00",
+    "python": "3.12.10",
+    "pustaka": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "catboost": "1.2.10",
+      "xgboost": "3.4.1",
+      "lightgbm": "4.7.0",
+      "duckdb": "2.0.1"
+    },
+    "random_state": 42,
+    "n_iter": 8,
+    "early_stopping_rounds": 50,
+    "n_estimators_maks": 1500,
+    "durasi_total_detik": 462.1
+  },
+  "protokol": {
+    "harga_min": 100.0,
+    "batas_atas_p999": 95000.0,
+    "persentil_atas": 99.9,
+    "p999_pasca_kondisi": 119991.11,
+    "batas_harga_cis": [
+      100.0,
+      95000.0
+    ],
+    "imputasi_odometer": "median_fit; mileage <= 0 -> NaN",
+    "uji_fold": 3,
+    "val_size": 0.1,
+    "kalibrasi_ratio": 0.2,
+    "ambang_cakupan_poin": 5.0,
+    "fitur_numerik": [
+      "year",
+      "odometer"
+    ],
+    "fitur_kategori_low": [
+      "condition",
+      "cylinders",
+      "fuel",
+      "title_status",
+      "transmission",
+      "drive",
+      "size",
+      "type",
+      "paint_color"
+    ],
+    "fitur_kategori_high": [
+      "manufacturer",
+      "model"
+    ],
+    "langkah_bersih": {
+      "craigslist_mentah": 426880,
+      "pasca_kondisi": 424974,
+      "pasca_lantai_100": 388998,
+      "pasca_p999_atas": 388573,
+      "pasca_dedup": 223052
+    },
+    "langkah_cis": {
+      "cis_mentah": 5695015,
+      "cis_vin_campuran": 53577,
+      "cis_isnew_false": 3738202,
+      "cis_tanpa_vin_campuran": 3580570,
+      "cis_filter_harga": 2898767,
+      "cis_dedup": 850080
+    },
+    "jumlah_baris": {
+      "craigslist_mentah": 426880,
+      "pasca_kondisi": 424974,
+      "pasca_lantai_100": 388998,
+      "pasca_p999_atas": 388573,
+      "pasca_dedup": 223052,
+      "latih": 178273,
+      "fit": 160581,
+      "val": 17692,
+      "test": 44565,
+      "fit_model": 129389,
+      "kalibrasi": 31192,
+      "total_setelah_kap": 222838,
+      "cis_mentah": 5695015,
+      "cis": 850080
+    },
+    "jumlah_fitur_matriks": 77
+  },
+  "tuning": {
+    "CatBoost": {
+      "trials": [
+        {
+          "trial": 1,
+          "params": {
+            "depth": 10,
+            "learning_rate": 0.2083535600888856,
+            "l2_leaf_reg": 1.5255793090045733,
+            "random_strength": 7.796910002727692
+          },
+          "val_rmse": 6025.74,
+          "durasi_detik": 12.8
+        },
+        {
+          "trial": 2,
+          "params": {
+            "depth": 8,
+            "learning_rate": 0.06612658646612707,
+            "l2_leaf_reg": 1.4321698289111515,
+            "random_strength": 0.5808361216819946
+          },
+          "val_rmse": 6012.86,
+          "durasi_detik": 12.7
+        },
+        {
+          "trial": 3,
+          "params": {
+            "depth": 8,
+            "learning_rate": 0.146800793255579,
+            "l2_leaf_reg": 5.105903209394756,
+            "random_strength": 0.20584494295802447
+          },
+          "val_rmse": 6008.21,
+          "durasi_detik": 9.1
+        },
+        {
+          "trial": 4,
+          "params": {
+            "depth": 5,
+            "learning_rate": 0.18230318311770963,
+            "l2_leaf_reg": 8.68065925451261,
+            "random_strength": 0.007787658410143283
+          },
+          "val_rmse": 6119.14,
+          "durasi_detik": 5.9
+        },
+        {
+          "trial": 5,
+          "params": {
+            "depth": 7,
+            "learning_rate": 0.06945227129221505,
+            "l2_leaf_reg": 2.0148477884158655,
+            "random_strength": 5.247564316322379
+          },
+          "val_rmse": 6068.45,
+          "durasi_detik": 9.8
+        },
+        {
+          "trial": 6,
+          "params": {
+            "depth": 7,
+            "learning_rate": 0.05210939839135199,
+            "l2_leaf_reg": 3.3479168275555122,
+            "random_strength": 3.9986097171525548
+          },
+          "val_rmse": 6093.23,
+          "durasi_detik": 10.0
+        },
+        {
+          "trial": 7,
+          "params": {
+            "depth": 7,
+            "learning_rate": 0.28621940785226996,
+            "l2_leaf_reg": 1.709115215123227,
+            "random_strength": 0.906064345328208
+          },
+          "val_rmse": 6092.63,
+          "durasi_detik": 4.7
+        },
+        {
+          "trial": 8,
+          "params": {
+            "depth": 9,
+            "learning_rate": 0.07150664592404099,
+            "l2_leaf_reg": 3.2676417657817622,
+            "random_strength": 5.924145688620425
+          },
+          "val_rmse": 5960.51,
+          "durasi_detik": 19.0
+        }
+      ],
+      "parameter_terbaik": {
+        "depth": 9,
+        "learning_rate": 0.07150664592404099,
+        "l2_leaf_reg": 3.2676417657817622,
+        "random_strength": 5.924145688620425
+      }
+    },
+    "XGBoost": {
+      "trials": [
+        {
+          "trial": 1,
+          "params": {
+            "max_depth": 10,
+            "learning_rate": 0.2083535600888856,
+            "min_child_weight": 1.5255793090045733,
+            "reg_lambda": 3.625617634576228,
+            "subsample": 0.8387400631785948,
+            "colsample_bytree": 0.7783331011414365
+          },
+          "val_rmse": 6189.86,
+          "durasi_detik": 2.5
+        },
+        {
+          "trial": 2,
+          "params": {
+            "max_depth": 10,
+            "learning_rate": 0.0554840098004973,
+            "min_child_weight": 7.348118405270449,
+            "reg_lambda": 1.5930522616241019,
+            "subsample": 0.8832290311184181,
+            "colsample_bytree": 0.608233797718321
+          },
+          "val_rmse": 5964.34,
+          "durasi_detik": 5.0
+        },
+        {
+          "trial": 3,
+          "params": {
+            "max_depth": 5,
+            "learning_rate": 0.18230318311770963,
+            "min_child_weight": 8.68065925451261,
+            "reg_lambda": 0.10035927878780913,
+            "subsample": 0.996884623716487,
+            "colsample_bytree": 0.8469926038510867
+          },
+          "val_rmse": 6176.17,
+          "durasi_detik": 1.9
+        },
+        {
+          "trial": 4,
+          "params": {
+            "max_depth": 5,
+            "learning_rate": 0.1280294493935025,
+            "min_child_weight": 2.7036160666620015,
+            "reg_lambda": 0.38234752246751863,
+            "subsample": 0.8447411578889518,
+            "colsample_bytree": 0.6557975442608167
+          },
+          "val_rmse": 6208.19,
+          "durasi_detik": 3.2
+        },
+        {
+          "trial": 5,
+          "params": {
+            "max_depth": 7,
+            "learning_rate": 0.28621940785226996,
+            "min_child_weight": 1.709115215123227,
+            "reg_lambda": 0.15177941306507498,
+            "subsample": 0.8473544037332349,
+            "colsample_bytree": 0.7529847965068651
+          },
+          "val_rmse": 6374.36,
+          "durasi_detik": 0.9
+        },
+        {
+          "trial": 6,
+          "params": {
+            "max_depth": 7,
+            "learning_rate": 0.14453004631242244,
+            "min_child_weight": 1.1128853174905728,
+            "reg_lambda": 1.6409286730647923,
+            "subsample": 0.6682096494749166,
+            "colsample_bytree": 0.6260206371941118
+          },
+          "val_rmse": 6136.53,
+          "durasi_detik": 2.1
+        },
+        {
+          "trial": 7,
+          "params": {
+            "max_depth": 7,
+            "learning_rate": 0.2704864279524751,
+            "min_child_weight": 3.658374977026927,
+            "reg_lambda": 0.589974179671049,
+            "subsample": 0.6063865008880857,
+            "colsample_bytree": 0.6923575302488596
+          },
+          "val_rmse": 6334.99,
+          "durasi_detik": 1.0
+        },
+        {
+          "trial": 8,
+          "params": {
+            "max_depth": 7,
+            "learning_rate": 0.11002090618820454,
+            "min_child_weight": 1.324458134009935,
+            "reg_lambda": 0.978033701665941,
+            "subsample": 0.6137554084460873,
+            "colsample_bytree": 0.9637281608315128
+          },
+          "val_rmse": 6154.68,
+          "durasi_detik": 2.3
+        }
+      ],
+      "parameter_terbaik": {
+        "max_depth": 10,
+        "learning_rate": 0.0554840098004973,
+        "min_child_weight": 7.348118405270449,
+        "reg_lambda": 1.5930522616241019,
+        "subsample": 0.8832290311184181,
+        "colsample_bytree": 0.608233797718321
+      }
+    },
+    "LightGBM": {
+      "trials": [
+        {
+          "trial": 1,
+          "params": {
+            "max_depth": 9,
+            "num_leaves": 82,
+            "learning_rate": 0.06945603949265573,
+            "min_child_samples": 76,
+            "reg_lambda": 1.5751320499779735,
+            "subsample": 0.6624074561769746,
+            "colsample_bytree": 0.662397808134481
+          },
+          "val_rmse": 6078.57,
+          "durasi_detik": 2.5
+        },
+        {
+          "trial": 2,
+          "params": {
+            "max_depth": 10,
+            "num_leaves": 31,
+            "learning_rate": 0.06458653672756898,
+            "min_child_samples": 7,
+            "reg_lambda": 0.10994335574766201,
+            "subsample": 0.9879639408647978,
+            "colsample_bytree": 0.9329770563201687
+          },
+          "val_rmse": 6022.23,
+          "durasi_detik": 2.8
+        },
+        {
+          "trial": 3,
+          "params": {
+            "max_depth": 8,
+            "num_leaves": 15,
+            "learning_rate": 0.2958425722296055,
+            "min_child_samples": 37,
+            "reg_lambda": 0.4059611610484306,
+            "subsample": 0.8099025726528951,
+            "colsample_bytree": 0.7727780074568463
+          },
+          "val_rmse": 6213.69,
+          "durasi_detik": 0.6
+        },
+        {
+          "trial": 4,
+          "params": {
+            "max_depth": 3,
+            "num_leaves": 46,
+            "learning_rate": 0.10235812443212705,
+            "min_child_samples": 96,
+            "reg_lambda": 8.861577452533075,
+            "subsample": 0.6931085361721216,
+            "colsample_bytree": 0.6362425738131283
+          },
+          "val_rmse": 6461.75,
+          "durasi_detik": 1.9
+        },
+        {
+          "trial": 5,
+          "params": {
+            "max_depth": 5,
+            "num_leaves": 34,
+            "learning_rate": 0.29112020442629494,
+            "min_child_samples": 7,
+            "reg_lambda": 5.2466345336252855,
+            "subsample": 0.8721230154351118,
+            "colsample_bytree": 0.7801997007878172
+          },
+          "val_rmse": 6232.38,
+          "durasi_detik": 0.9
+        },
+        {
+          "trial": 6,
+          "params": {
+            "max_depth": 4,
+            "num_leaves": 114,
+            "learning_rate": 0.28208356151657205,
+            "min_child_samples": 13,
+            "reg_lambda": 0.10762979285747973,
+            "subsample": 0.6923575302488596,
+            "colsample_bytree": 0.6964101864104046
+          },
+          "val_rmse": 6328.59,
+          "durasi_detik": 1.0
+        },
+        {
+          "trial": 7,
+          "params": {
+            "max_depth": 9,
+            "num_leaves": 55,
+            "learning_rate": 0.22249572284301172,
+            "min_child_samples": 39,
+            "reg_lambda": 6.586289317583113,
+            "subsample": 0.7035119926400067,
+            "colsample_bytree": 0.8650089137415928
+          },
+          "val_rmse": 6168.63,
+          "durasi_detik": 0.9
+        },
+        {
+          "trial": 8,
+          "params": {
+            "max_depth": 4,
+            "num_leaves": 37,
+            "learning_rate": 0.07257383438290657,
+            "min_child_samples": 8,
+            "reg_lambda": 0.23426581058204046,
+            "subsample": 0.9878338511058234,
+            "colsample_bytree": 0.9100531293444458
+          },
+          "val_rmse": 6215.84,
+          "durasi_detik": 2.3
+        }
+      ],
+      "parameter_terbaik": {
+        "max_depth": 10,
+        "num_leaves": 31,
+        "learning_rate": 0.06458653672756898,
+        "min_child_samples": 7,
+        "reg_lambda": 0.10994335574766201,
+        "subsample": 0.9879639408647978,
+        "colsample_bytree": 0.9329770563201687
+      }
+    },
+    "RandomForest": {
+      "trials": [
+        {
+          "trial": 1,
+          "params": {
+            "n_estimators": 196,
+            "max_depth": 20,
+            "min_samples_leaf": 11,
+            "max_features": 0.8457837001909385
+          },
+          "val_rmse": 6564.42,
+          "durasi_detik": 25.9
+        },
+        {
+          "trial": 2,
+          "params": {
+            "n_estimators": 291,
+            "max_depth": 24,
+            "min_samples_leaf": 11,
+            "max_features": 0.621474224376107
+          },
+          "val_rmse": 6546.35,
+          "durasi_detik": 29.0
+        },
+        {
+          "trial": 3,
+          "params": {
+            "n_estimators": 182,
+            "max_depth": 13,
+            "min_samples_leaf": 3,
+            "max_features": 0.3144091460070617
+          },
+          "val_rmse": 6608.17,
+          "durasi_detik": 9.4
+        },
+        {
+          "trial": 4,
+          "params": {
+            "n_estimators": 569,
+            "max_depth": 17,
+            "min_samples_leaf": 6,
+            "max_features": 0.30054513608871003
+          },
+          "val_rmse": 6481.84,
+          "durasi_detik": 31.7
+        },
+        {
+          "trial": 5,
+          "params": {
+            "n_estimators": 592,
+            "max_depth": 6,
+            "min_samples_leaf": 12,
+            "max_features": 0.7281572123417965
+          },
+          "val_rmse": 7839.52,
+          "durasi_detik": 31.7
+        },
+        {
+          "trial": 6,
+          "params": {
+            "n_estimators": 101,
+            "max_depth": 22,
+            "min_samples_leaf": 10,
+            "max_features": 0.33266596424953077
+          },
+          "val_rmse": 6545.59,
+          "durasi_detik": 6.0
+        },
+        {
+          "trial": 7,
+          "params": {
+            "n_estimators": 572,
+            "max_depth": 20,
+            "min_samples_leaf": 15,
+            "max_features": 0.7328702065331612
+          },
+          "val_rmse": 6612.96,
+          "durasi_detik": 66.4
+        },
+        {
+          "trial": 8,
+          "params": {
+            "n_estimators": 198,
+            "max_depth": 8,
+            "min_samples_leaf": 5,
+            "max_features": 0.7252813963310067
+          },
+          "val_rmse": 7328.16,
+          "durasi_detik": 14.7
+        }
+      ],
+      "parameter_terbaik": {
+        "n_estimators": 569,
+        "max_depth": 17,
+        "min_samples_leaf": 6,
+        "max_features": 0.30054513608871003
+      }
+    }
+  },
+  "evaluasi_kalibrasi": {
+    "CatBoost": {
+      "n": 31192,
+      "cakupan_raw_pct": 75.58,
+      "deviasi_poin": -4.42,
+      "ambang_poin": 5.0,
+      "keputusan": "tidak_diterapkan",
+      "cakupan_setelah_pct": 75.58,
+      "lebar_sebelum_usd": 10307.66,
+      "lebar_sesudah_usd": 10307.66,
+      "alasan": "cakupan kalibrasi menyimpang -4.42 poin dari 80%, dalam ambang 5 poin"
+    },
+    "XGBoost": {
+      "n": 31192,
+      "cakupan_raw_pct": 72.31,
+      "deviasi_poin": -7.69,
+      "ambang_poin": 5.0,
+      "keputusan": "terapkan",
+      "delta_q10": -472.48,
+      "delta_q90": 606.58,
+      "cakupan_setelah_pct": 80.0,
+      "lebar_sebelum_usd": 9296.75,
+      "lebar_sesudah_usd": 10374.69,
+      "alasan": "cakupan kalibrasi menyimpang -7.69 poin dari 80%, lewat ambang 5 poin"
+    },
+    "LightGBM": {
+      "n": 31192,
+      "cakupan_raw_pct": 76.57,
+      "deviasi_poin": -3.43,
+      "ambang_poin": 5.0,
+      "keputusan": "tidak_diterapkan",
+      "cakupan_setelah_pct": 76.57,
+      "lebar_sebelum_usd": 10729.3,
+      "lebar_sesudah_usd": 10729.3,
+      "alasan": "cakupan kalibrasi menyimpang -3.43 poin dari 80%, dalam ambang 5 poin"
+    }
+  },
+  "evaluasi_test": {
+    "CatBoost": {
+      "regresi": {
+        "mae": 3513.63,
+        "rmse": 6163.81,
+        "medae": 1904.67,
+        "r2": 0.7739,
+        "adj_r2": 0.7735,
+        "mape_pct": 138.32,
+        "mdape_pct": 17.03,
+        "smape_pct": 28.63,
+        "rmsle": 0.7451,
+        "p95_error": 12240.3,
+        "within_15_pct": 45.26,
+        "within_20_pct": 56.25,
+        "mbe": 185.57
+      },
+      "kuantil": {
+        "cakupan_90": 75.75,
+        "lebar_rentang_usd": 10129.03,
+        "pinball_q10": 821.92,
+        "pinball_q90": 909.84
+      },
+      "kuantil_terkalibrasi": {
+        "cakupan_90": 75.75,
+        "lebar_rentang_usd": 10129.03,
+        "pinball_q10": 821.92,
+        "pinball_q90": 909.84
+      },
+      "pohon": {
+        "mean": 1487,
+        "q10": 419,
+        "q90": 834
+      }
+    },
+    "XGBoost": {
+      "regresi": {
+        "mae": 3485.9,
+        "rmse": 6165.81,
+        "medae": 1857.46,
+        "r2": 0.7737,
+        "adj_r2": 0.7733,
+        "mape_pct": 138.61,
+        "mdape_pct": 16.62,
+        "smape_pct": 28.07,
+        "rmsle": 0.7176,
+        "p95_error": 12414.71,
+        "within_15_pct": 46.16,
+        "within_20_pct": 57.15,
+        "mbe": 184.85
+      },
+      "kuantil": {
+        "cakupan_90": 72.16,
+        "lebar_rentang_usd": 9162.79,
+        "pinball_q10": 814.33,
+        "pinball_q90": 911.66
+      },
+      "kuantil_terkalibrasi": {
+        "cakupan_90": 79.82,
+        "lebar_rentang_usd": 10240.99,
+        "pinball_q10": 805.39,
+        "pinball_q90": 901.0
+      },
+      "pohon": {
+        "mean": 656,
+        "q10": 633,
+        "q90": 1389
+      }
+    },
+    "LightGBM": {
+      "regresi": {
+        "mae": 3551.85,
+        "rmse": 6209.15,
+        "medae": 1931.22,
+        "r2": 0.7705,
+        "adj_r2": 0.7701,
+        "mape_pct": 140.55,
+        "mdape_pct": 17.17,
+        "smape_pct": 28.76,
+        "rmsle": 0.743,
+        "p95_error": 12371.02,
+        "within_15_pct": 44.82,
+        "within_20_pct": 55.75,
+        "mbe": 199.96
+      },
+      "kuantil": {
+        "cakupan_90": 76.87,
+        "lebar_rentang_usd": 10588.3,
+        "pinball_q10": 827.58,
+        "pinball_q90": 923.98
+      },
+      "kuantil_terkalibrasi": {
+        "cakupan_90": 76.87,
+        "lebar_rentang_usd": 10588.3,
+        "pinball_q10": 827.58,
+        "pinball_q90": 923.98
+      },
+      "pohon": {
+        "mean": 1459,
+        "q10": 588,
+        "q90": 957
+      }
+    },
+    "RandomForest": {
+      "regresi": {
+        "mae": 3834.49,
+        "rmse": 6630.79,
+        "medae": 2130.31,
+        "r2": 0.7383,
+        "adj_r2": 0.7379,
+        "mape_pct": 164.02,
+        "mdape_pct": 18.59,
+        "smape_pct": 30.15,
+        "rmsle": 0.7269,
+        "p95_error": 13225.99,
+        "within_15_pct": 41.96,
+        "within_20_pct": 52.95,
+        "mbe": 126.81
+      },
+      "pohon": {
+        "mean": 569
+      }
+    }
+  },
+  "evaluasi_cis": {
+    "CatBoost": {
+      "regresi": {
+        "mae": 8510.29,
+        "rmse": 11378.85,
+        "medae": 6806.35,
+        "r2": 0.0456,
+        "adj_r2": 0.0455,
+        "mape_pct": 40.2,
+        "mdape_pct": 39.84,
+        "smape_pct": 51.48,
+        "rmsle": 0.6783,
+        "p95_error": 22740.14,
+        "within_15_pct": 13.96,
+        "within_20_pct": 19.47,
+        "mbe": -8144.02
+      },
+      "kuantil": {
+        "cakupan_90": 55.83,
+        "lebar_rentang_usd": 12972.92,
+        "pinball_q10": 1303.06,
+        "pinball_q90": 1976.16
+      },
+      "kuantil_terkalibrasi": {
+        "cakupan_90": 55.83,
+        "lebar_rentang_usd": 12972.92,
+        "pinball_q10": 1303.06,
+        "pinball_q90": 1976.16
+      }
+    },
+    "XGBoost": {
+      "regresi": {
+        "mae": 7938.53,
+        "rmse": 11018.6,
+        "medae": 5880.46,
+        "r2": 0.105,
+        "adj_r2": 0.105,
+        "mape_pct": 37.3,
+        "mdape_pct": 35.91,
+        "smape_pct": 47.36,
+        "rmsle": 0.6659,
+        "p95_error": 22683.56,
+        "within_15_pct": 17.69,
+        "within_20_pct": 24.7,
+        "mbe": -7425.2
+      },
+      "kuantil": {
+        "cakupan_90": 55.99,
+        "lebar_rentang_usd": 12764.44,
+        "pinball_q10": 1252.12,
+        "pinball_q90": 1896.51
+      },
+      "kuantil_terkalibrasi": {
+        "cakupan_90": 62.16,
+        "lebar_rentang_usd": 13843.15,
+        "pinball_q10": 1294.13,
+        "pinball_q90": 1716.3
+      }
+    },
+    "LightGBM": {
+      "regresi": {
+        "mae": 8648.87,
+        "rmse": 11673.22,
+        "medae": 6671.24,
+        "r2": -0.0045,
+        "adj_r2": -0.0045,
+        "mape_pct": 41.56,
+        "mdape_pct": 39.87,
+        "smape_pct": 55.26,
+        "rmsle": 1.0307,
+        "p95_error": 23428.78,
+        "within_15_pct": 14.61,
+        "within_20_pct": 20.5,
+        "mbe": -8268.23
+      },
+      "kuantil": {
+        "cakupan_90": 61.31,
+        "lebar_rentang_usd": 15378.71,
+        "pinball_q10": 1434.97,
+        "pinball_q90": 1709.63
+      },
+      "kuantil_terkalibrasi": {
+        "cakupan_90": 61.31,
+        "lebar_rentang_usd": 15378.71,
+        "pinball_q10": 1434.97,
+        "pinball_q90": 1709.63
+      }
+    },
+    "RandomForest": {
+      "regresi": {
+        "mae": 5150.64,
+        "rmse": 7890.97,
+        "medae": 3359.87,
+        "r2": 0.541,
+        "adj_r2": 0.541,
+        "mape_pct": 25.47,
+        "mdape_pct": 20.95,
+        "smape_pct": 26.91,
+        "rmsle": 0.3596,
+        "p95_error": 15952.73,
+        "within_15_pct": 36.08,
+        "within_20_pct": 47.8,
+        "mbe": -3959.08
+      }
+    }
+  },
+  "evaluasi_carsome": {
+    "parameter": {
+      "sumber": "used_car.csv",
+      "usd_to_idr": 16000,
+      "mile_to_km": 1.60934,
+      "snapshot_mobil_indonesia": 2023,
+      "tahun_referensi": 2026,
+      "min_count_vocab": 30,
+      "konsensus_definisi": "median(CatBoost, XGBoost, LightGBM)"
+    },
+    "cakupan_pemetaan": {
+      "total_baris_csv": 609,
+      "baris_gagal_parse": 0,
+      "baris_valid": 609,
+      "baris_terpetakan": 60,
+      "persentase_terpetakan": 9.85
+    },
+    "varian_a": {
+      "label": "Varian A (apa adanya)",
+      "pergeseran_tahun": 0,
+      "CatBoost": {
+        "n": 60,
+        "median_rasio": 1.3532,
+        "bias_rata_rata_rp": 71885819.0,
+        "mdape_pct": 35.32,
+        "within_20_pct": 26.67,
+        "cakupan_q10_q90_pct": 28.33,
+        "cakupan_terkalibrasi_pct": 28.33
+      },
+      "XGBoost": {
+        "n": 60,
+        "median_rasio": 1.2425,
+        "bias_rata_rata_rp": 43299675.0,
+        "mdape_pct": 24.36,
+        "within_20_pct": 43.33,
+        "cakupan_q10_q90_pct": 48.33,
+        "cakupan_terkalibrasi_pct": 55.0
+      },
+      "LightGBM": {
+        "n": 60,
+        "median_rasio": 1.4172,
+        "bias_rata_rata_rp": 65916672.0,
+        "mdape_pct": 41.72,
+        "within_20_pct": 40.0,
+        "cakupan_q10_q90_pct": 68.33,
+        "cakupan_terkalibrasi_pct": 68.33
+      },
+      "Konsensus": {
+        "n": 60,
+        "median_rasio": 1.3311,
+        "bias_rata_rata_rp": 63403103.0,
+        "mdape_pct": 33.11,
+        "within_20_pct": 30.0
+      }
+    },
+    "varian_b": {
+      "label": "Varian B (disesuaikan snapshot)",
+      "pergeseran_tahun": 3,
+      "CatBoost": {
+        "n": 60,
+        "median_rasio": 1.1715,
+        "bias_rata_rata_rp": 46050372.0,
+        "mdape_pct": 23.9,
+        "within_20_pct": 43.33,
+        "cakupan_q10_q90_pct": 41.67,
+        "cakupan_terkalibrasi_pct": 41.67
+      },
+      "XGBoost": {
+        "n": 60,
+        "median_rasio": 1.0458,
+        "bias_rata_rata_rp": -4718161.0,
+        "mdape_pct": 25.55,
+        "within_20_pct": 48.33,
+        "cakupan_q10_q90_pct": 51.67,
+        "cakupan_terkalibrasi_pct": 55.0
+      },
+      "LightGBM": {
+        "n": 60,
+        "median_rasio": 1.0354,
+        "bias_rata_rata_rp": 16649145.0,
+        "mdape_pct": 37.58,
+        "within_20_pct": 26.67,
+        "cakupan_q10_q90_pct": 71.67,
+        "cakupan_terkalibrasi_pct": 71.67
+      },
+      "Konsensus": {
+        "n": 60,
+        "median_rasio": 1.1121,
+        "bias_rata_rata_rp": 25663051.0,
+        "mdape_pct": 30.06,
+        "within_20_pct": 40.0
+      }
+    }
+  },
+  "evaluasi_baseline": {
+    "rata_latih": 15209.94,
+    "test": {
+      "mae": 9751.54,
+      "rmse": 12962.51,
+      "medae": 8409.94,
+      "r2": -0.0,
+      "adj_r2": -0.0,
+      "mape_pct": 247.05,
+      "mdape_pct": 59.87,
+      "smape_pct": 67.85,
+      "rmsle": 1.0798,
+      "p95_error": 24789.06,
+      "within_15_pct": 12.42,
+      "within_20_pct": 18.36,
+      "mbe": 57.28
+    },
+    "cis": {
+      "mae": 8816.75,
+      "rmse": 12634.89,
+      "medae": 6290.06,
+      "r2": -0.1768,
+      "adj_r2": -0.1768,
+      "mape_pct": 54.58,
+      "mdape_pct": 38.21,
+      "smape_pct": 45.83,
+      "rmsle": 0.621,
+      "p95_error": 26690.06,
+      "within_15_pct": 20.82,
+      "within_20_pct": 29.5,
+      "mbe": -4897.02
+    }
+  },
+  "analisis_fitur": {
+    "CatBoost": [
+      {
+        "fitur": "vehicle_age",
+        "pangsa_gain_pct": 11.48
+      },
+      {
+        "fitur": "year",
+        "pangsa_gain_pct": 9.8
+      },
+      {
+        "fitur": "model_te",
+        "pangsa_gain_pct": 8.65
+      },
+      {
+        "fitur": "fuel__diesel",
+        "pangsa_gain_pct": 6.59
+      },
+      {
+        "fitur": "brand_model_te",
+        "pangsa_gain_pct": 5.99
+      },
+      {
+        "fitur": "manufacturer_te",
+        "pangsa_gain_pct": 5.97
+      },
+      {
+        "fitur": "log_odometer",
+        "pangsa_gain_pct": 5.2
+      },
+      {
+        "fitur": "odometer",
+        "pangsa_gain_pct": 4.96
+      },
+      {
+        "fitur": "manufacturer_freq",
+        "pangsa_gain_pct": 3.57
+      },
+      {
+        "fitur": "model_freq",
+        "pangsa_gain_pct": 3.54
+      }
+    ],
+    "XGBoost": [
+      {
+        "fitur": "fuel__diesel",
+        "pangsa_gain_pct": 12.69
+      },
+      {
+        "fitur": "year",
+        "pangsa_gain_pct": 6.62
+      },
+      {
+        "fitur": "vehicle_age",
+        "pangsa_gain_pct": 6.43
+      },
+      {
+        "fitur": "brand_model_te",
+        "pangsa_gain_pct": 4.5
+      },
+      {
+        "fitur": "cylinders__4 cylinders",
+        "pangsa_gain_pct": 4.1
+      },
+      {
+        "fitur": "condition__fair",
+        "pangsa_gain_pct": 3.62
+      },
+      {
+        "fitur": "fuel__gas",
+        "pangsa_gain_pct": 3.17
+      },
+      {
+        "fitur": "cylinders__8 cylinders",
+        "pangsa_gain_pct": 2.79
+      },
+      {
+        "fitur": "drive__fwd",
+        "pangsa_gain_pct": 2.43
+      },
+      {
+        "fitur": "title_status__clean",
+        "pangsa_gain_pct": 2.33
+      }
+    ],
+    "LightGBM": [
+      {
+        "fitur": "year",
+        "pangsa_gain_pct": 36.59
+      },
+      {
+        "fitur": "brand_model_te",
+        "pangsa_gain_pct": 18.15
+      },
+      {
+        "fitur": "odometer",
+        "pangsa_gain_pct": 8.76
+      },
+      {
+        "fitur": "fuel__diesel",
+        "pangsa_gain_pct": 5.47
+      },
+      {
+        "fitur": "model_te",
+        "pangsa_gain_pct": 3.32
+      },
+      {
+        "fitur": "manufacturer_te",
+        "pangsa_gain_pct": 3.32
+      },
+      {
+        "fitur": "vehicle_age",
+        "pangsa_gain_pct": 3.25
+      },
+      {
+        "fitur": "cylinders__8 cylinders",
+        "pangsa_gain_pct": 1.8
+      },
+      {
+        "fitur": "brand_model_freq",
+        "pangsa_gain_pct": 1.73
+      },
+      {
+        "fitur": "cylinders__4 cylinders",
+        "pangsa_gain_pct": 1.68
+      }
+    ],
+    "RandomForest": [
+      {
+        "fitur": "vehicle_age",
+        "pangsa_gain_pct": 16.79
+      },
+      {
+        "fitur": "year",
+        "pangsa_gain_pct": 15.89
+      },
+      {
+        "fitur": "brand_model_te",
+        "pangsa_gain_pct": 12.64
+      },
+      {
+        "fitur": "model_te",
+        "pangsa_gain_pct": 9.43
+      },
+      {
+        "fitur": "odometer",
+        "pangsa_gain_pct": 8.57
+      },
+      {
+        "fitur": "log_odometer",
+        "pangsa_gain_pct": 8.08
+      },
+      {
+        "fitur": "fuel__diesel",
+        "pangsa_gain_pct": 4.72
+      },
+      {
+        "fitur": "manufacturer_te",
+        "pangsa_gain_pct": 3.37
+      },
+      {
+        "fitur": "miles_per_year",
+        "pangsa_gain_pct": 2.71
+      },
+      {
+        "fitur": "cylinders__4 cylinders",
+        "pangsa_gain_pct": 1.77
+      }
+    ]
+  },
+  "analisis_segmen": {
+    "CatBoost": {
+      "harga": [
+        {
+          "pita": "0-10,000",
+          "jumlah": 20496,
+          "mae": 2677.79,
+          "mdape_pct": 23.41
+        },
+        {
+          "pita": "10,000-20,000",
+          "jumlah": 12804,
+          "mae": 2731.85,
+          "mdape_pct": 14.01
+        },
+        {
+          "pita": "20,000-40,000",
+          "jumlah": 9055,
+          "mae": 4708.95,
+          "mdape_pct": 12.78
+        },
+        {
+          "pita": "40,000-70,000",
+          "jumlah": 2012,
+          "mae": 9582.83,
+          "mdape_pct": 14.46
+        },
+        {
+          "pita": ">=70,000",
+          "jumlah": 198,
+          "mae": 24252.16,
+          "mdape_pct": 26.49
+        }
+      ],
+      "tahun": [
+        {
+          "pita": "<=2009",
+          "jumlah": 17814,
+          "mae": 2851.25,
+          "mdape_pct": 24.14
+        },
+        {
+          "pita": "2010-2015",
+          "jumlah": 15463,
+          "mae": 2904.51,
+          "mdape_pct": 14.23
+        },
+        {
+          "pita": "2016-2026",
+          "jumlah": 11166,
+          "mae": 5370.51,
+          "mdape_pct": 12.82
+        },
+        {
+          "pita": "tanpa tahun",
+          "jumlah": 122,
+          "mae": 7485.43,
+          "mdape_pct": 18.96
+        }
+      ]
+    },
+    "XGBoost": {
+      "harga": [
+        {
+          "pita": "0-10,000",
+          "jumlah": 20496,
+          "mae": 2656.31,
+          "mdape_pct": 22.96
+        },
+        {
+          "pita": "10,000-20,000",
+          "jumlah": 12804,
+          "mae": 2662.12,
+          "mdape_pct": 13.51
+        },
+        {
+          "pita": "20,000-40,000",
+          "jumlah": 9055,
+          "mae": 4708.46,
+          "mdape_pct": 12.72
+        },
+        {
+          "pita": "40,000-70,000",
+          "jumlah": 2012,
+          "mae": 9642.34,
+          "mdape_pct": 14.72
+        },
+        {
+          "pita": ">=70,000",
+          "jumlah": 198,
+          "mae": 24162.52,
+          "mdape_pct": 26.81
+        }
+      ],
+      "tahun": [
+        {
+          "pita": "<=2009",
+          "jumlah": 17814,
+          "mae": 2808.99,
+          "mdape_pct": 23.73
+        },
+        {
+          "pita": "2010-2015",
+          "jumlah": 15463,
+          "mae": 2880.14,
+          "mdape_pct": 14.19
+        },
+        {
+          "pita": "2016-2026",
+          "jumlah": 11166,
+          "mae": 5355.77,
+          "mdape_pct": 12.72
+        },
+        {
+          "pita": "tanpa tahun",
+          "jumlah": 122,
+          "mae": 7965.55,
+          "mdape_pct": 20.48
+        }
+      ]
+    },
+    "LightGBM": {
+      "harga": [
+        {
+          "pita": "0-10,000",
+          "jumlah": 20496,
+          "mae": 2718.62,
+          "mdape_pct": 23.86
+        },
+        {
+          "pita": "10,000-20,000",
+          "jumlah": 12804,
+          "mae": 2752.95,
+          "mdape_pct": 14.16
+        },
+        {
+          "pita": "20,000-40,000",
+          "jumlah": 9055,
+          "mae": 4801.82,
+          "mdape_pct": 13.17
+        },
+        {
+          "pita": "40,000-70,000",
+          "jumlah": 2012,
+          "mae": 9531.7,
+          "mdape_pct": 14.33
+        },
+        {
+          "pita": ">=70,000",
+          "jumlah": 198,
+          "mae": 23536.98,
+          "mdape_pct": 25.26
+        }
+      ],
+      "tahun": [
+        {
+          "pita": "<=2009",
+          "jumlah": 17814,
+          "mae": 2861.84,
+          "mdape_pct": 24.58
+        },
+        {
+          "pita": "2010-2015",
+          "jumlah": 15463,
+          "mae": 2971.46,
+          "mdape_pct": 14.71
+        },
+        {
+          "pita": "2016-2026",
+          "jumlah": 11166,
+          "mae": 5406.1,
+          "mdape_pct": 13.05
+        },
+        {
+          "pita": "tanpa tahun",
+          "jumlah": 122,
+          "mae": 8157.34,
+          "mdape_pct": 19.81
+        }
+      ]
+    },
+    "RandomForest": {
+      "harga": [
+        {
+          "pita": "0-10,000",
+          "jumlah": 20496,
+          "mae": 3050.19,
+          "mdape_pct": 26.28
+        },
+        {
+          "pita": "10,000-20,000",
+          "jumlah": 12804,
+          "mae": 2840.65,
+          "mdape_pct": 15.13
+        },
+        {
+          "pita": "20,000-40,000",
+          "jumlah": 9055,
+          "mae": 4870.23,
+          "mdape_pct": 13.83
+        },
+        {
+          "pita": "40,000-70,000",
+          "jumlah": 2012,
+          "mae": 10998.52,
+          "mdape_pct": 17.63
+        },
+        {
+          "pita": ">=70,000",
+          "jumlah": 198,
+          "mae": 29124.89,
+          "mdape_pct": 35.55
+        }
+      ],
+      "tahun": [
+        {
+          "pita": "<=2009",
+          "jumlah": 17814,
+          "mae": 3054.35,
+          "mdape_pct": 26.31
+        },
+        {
+          "pita": "2010-2015",
+          "jumlah": 15463,
+          "mae": 3238.6,
+          "mdape_pct": 15.98
+        },
+        {
+          "pita": "2016-2026",
+          "jumlah": 11166,
+          "mae": 5857.03,
+          "mdape_pct": 14.18
+        },
+        {
+          "pita": "tanpa tahun",
+          "jumlah": 122,
+          "mae": 8162.21,
+          "mdape_pct": 19.44
+        }
+      ]
+    }
+  },
+  "tabel_akhir": [
+    {
+      "model": "CatBoost",
+      "rmse": 6163.81,
+      "mae": 3513.63,
+      "r2": 0.7739,
+      "cakupan_q10_q90": 75.75,
+      "lebar_rentang": 10129.03,
+      "cakupan_terkalibrasi": 75.75,
+      "cis_rmse": 11378.85,
+      "cis_cakupan": 55.83,
+      "cis_cakupan_terkalibrasi": 55.83
+    },
+    {
+      "model": "XGBoost",
+      "rmse": 6165.81,
+      "mae": 3485.9,
+      "r2": 0.7737,
+      "cakupan_q10_q90": 72.16,
+      "lebar_rentang": 9162.79,
+      "cakupan_terkalibrasi": 79.82,
+      "cis_rmse": 11018.6,
+      "cis_cakupan": 55.99,
+      "cis_cakupan_terkalibrasi": 62.16
+    },
+    {
+      "model": "LightGBM",
+      "rmse": 6209.15,
+      "mae": 3551.85,
+      "r2": 0.7705,
+      "cakupan_q10_q90": 76.87,
+      "lebar_rentang": 10588.3,
+      "cakupan_terkalibrasi": 76.87,
+      "cis_rmse": 11673.22,
+      "cis_cakupan": 61.31,
+      "cis_cakupan_terkalibrasi": 61.31
+    },
+    {
+      "model": "RandomForest",
+      "rmse": 6630.79,
+      "mae": 3834.49,
+      "r2": 0.7383,
+      "cakupan_q10_q90": null,
+      "lebar_rentang": null,
+      "cakupan_terkalibrasi": null,
+      "cis_rmse": 7890.97,
+      "cis_cakupan": null,
+      "cis_cakupan_terkalibrasi": null
+    }
+  ]
+}

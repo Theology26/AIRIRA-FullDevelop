@@ -2,8 +2,8 @@
 
 **Mata kuliah:** COMP6678004 Big Data Analytics for Business, BINUS, 2026/2027
 **Tim Peneliti:** Ferro, Ruvy, Irving, Theo
-**Tanggal Pembaruan:** 4 Desember 2026
-**Status Dokumen:** Laporan Akhir Ilmiah Terverifikasi (Sumber Angka: `runs/` dan `model/`)
+**Tanggal Pembaruan:** 15 Desember 2026
+**Status Dokumen:** Laporan Akhir Ilmiah Terverifikasi (Sumber Angka: `runs/`, `model/`, dan `hasil/hasil_setara.json`)
 
 ---
 
@@ -111,6 +111,14 @@ Sumber: `runs/hasil_evaluasi_bigdata_3model.json` dan `model/model_bigdata/metri
 
 CatBoost Big Data memangkas MAE sebesar **70,68%** dari Baseline Median (8.867,39 USD) dan menghasilkan interval kuantil `[q10, q90]` dengan cakupan **79,87%** dan lebar rata-rata **8.665,78 USD** (Pinball `q10` = 560,96 USD, `q90` = 685,69 USD).
 
+### 5.3 Pengujian Penyetaraan Perlakuan 3 Model (Tambahan, 15 Desember 2026)
+
+Sumber: `hasil/hasil_setara.json` dan `audit_perbedaan.md`. Audit 23 baris pada pipeline v3 menemukan perlakuan berbeda antar model (input fitur, anggaran tuning, early stopping, ukuran validasi). Pengujian ulang berikutnya menyamakan seluruh perlakuan: satu matriks fitur 73 kolom untuk ketiga algoritma, tuning 8 percobaan per model dengan `random_state=42`, early stopping 50, maksimum 1.500 pohon, dan XGBoost CPU saja.
+
+Pada test set Craigslist baru (20.141 baris dari 101.215 baris bersih, batas atas persentil 99,9 sebesar $79.951), ketiga model berhimpit rapat: CatBoost $R^2 = 0,7507$ (RMSE 3.891,66 USD), XGBoost $R^2 = 0,7496$ (MAE terendah 2.381,82 USD), dan LightGBM $R^2 = 0,7470$. Selisih RMSE test antar model hanya 28,82 USD. Cakupan interval `[q10, q90]` ketiga model berada di 72,43% sampai 75,57%.
+
+Evaluasi eksternal pada 831.912 baris CIS (tidak pernah dipakai untuk latih atau tuning) menghasilkan $R^2$ negatif antara -0,5373 dan -0,5697 dengan MBE sekitar -$10.800, bukti bahwa model yang dilatih pada iklan perorangan Craigslist tidak berlaku langsung untuk inventori dealer berharga lebih tinggi. Angka absolut pengujian setara lebih rendah dari bagian 5.1 karena populasi datanya berbeda, sehingga keduanya tidak dibandingkan lintas tabel.
+
 ---
 
 ## 6. Diskusi
@@ -118,6 +126,7 @@ CatBoost Big Data memangkas MAE sebesar **70,68%** dari Baseline Median (8.867,3
 1. **Kesetaraan Rekayasa Fitur:** Setelah XGBoost dan LightGBM dibekali *OOF Target Encoding* dan *One-Hot Encoding*, selisih akurasi ketiga model gradient boosting menyempit di bawah 0,3 poin $R^2$ pada Craigslist. XGBoost memimpin tipis pada MAE (2.834,56 USD) dan RMSE (4.905,43 USD), sementara CatBoost memimpin pada MedAE (1.651,33 USD), P95 Error (9.282,98 USD), serta bias terkecil (+35,85 USD).
 2. **Dampak Skala Big Data:** Penambahan volume data dari 202.493 menjadi 1.051.451 baris menurunkan MdAPE dari kisaran 14,6% menjadi 10,56%-11,10%, menaikkan proporsi prediksi dalam toleransi `±20%` dari ~62,9% menjadi **76,42%**, dan menaikkan $R^2$ hingga **0,9003**.
 3. **Kesiapan Aplikasi Web (`AIRIRA-Web`):** Aplikasi web Flask menyajikan prediksi konsensus (median dari CatBoost, XGBoost, dan LightGBM), mendukung input jumlah silinder standar Indonesia (`<=1000 cc` 3 silinder, `1001-2500 cc` 4 silinder, `2501-3500 cc` 6 silinder, `>3500 cc` 8 silinder), normalisasi drivetrain (`AWD`/`4WD`), serta pilihan merek lokal dan global.
+4. **Bukti Kesetaraan Perlakuan:** Pengujian penyetaraan pada bagian 5.3 memperlihatkan selisih RMSE test 28,82 USD antar model ketika input fitur dan anggaran tuning disamakan. Posisi peringkat yang rapat pada bagian 5.1 karena itu tidak lepas dari perlakuan fitur masing-masing model pada pipeline v3.
 
 ---
 
@@ -132,4 +141,5 @@ Revisi pipeline v3 menuntaskan dua kelemahan utama versi terdahulu: keterbatasan
 1. Target prediksi tetap berupa *asking price* pasar Amerika Serikat; estimasi Rupiah di aplikasi web merupakan hasil konversi kurs Rp 16.000/USD sebagai demonstrasi konsep.
 2. Dari 609 iklan Carsome (sekitar 2023), hanya 68 (11,17%) yang modelnya ada di data latih AS (`runs/uji_silang_indonesia.json`). Pada 68 iklan yang dapat diuji, XGBoost cenderung memperkirakan lebih tinggi dari harga iklan (median rasio 1,22 sampai 1,31).
 3. Pada dataset Illinois, sekitar separuh baris tidak mencantumkan jarak tempuh asli, sehingga ditangani melalui indikator `odometer_missing` dan imputasi median khusus dari `Train Fit`.
-4. Seluruh angka dalam laporan ini diambil langsung dari berkas JSON di `runs/` dan `model/` hasil eksekusi aktual tanggal 4 Desember 2026.
+4. Seluruh angka dalam laporan ini diambil langsung dari berkas JSON di `runs/` dan `model/` hasil eksekusi aktual tanggal 4 Desember 2026, kecuali bagian 5.3 yang diambil dari `hasil/hasil_setara.json` (eksekusi 15 Desember 2026).
+5. Berkas `dataset/vehicles.csv` lokal kini berisi 295.451 baris, berbeda dari snapshot 426.880 baris pada dokumen tahap 1. Selisih snapshot ini tercatat di `audit_perbedaan.md` baris 21.

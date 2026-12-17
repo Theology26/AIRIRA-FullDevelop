@@ -4,9 +4,9 @@
 
 Aplikasi dan layanan estimasi harga wajar mobil bekas dengan komparasi tiga model AI serta rentang harga terukur.
 Entitas: Proyek Akhir COMP6678004 Big Data Analytics for Business (BINUS), terintegrasi dengan antarmuka web `AIRIRA-Web`.
-**Versi:** 3.0 (Revisi Multi-Metrik, Split 3-Partisi, & Skala Big Data 1,05 Juta Baris) · 4 Desember 2026
-**Dokumen induk teknis:** `Laporan_Pengujian.md`, `LAPORAN_TRAINING.md`, `PANDUAN_TRAINING_ML_UsedCar.md`
-**Status:** Seluruh metrik model dan validasi telah teruji secara empiris melalui berkas eksekusi di folder `runs/` dan `model/`.
+**Versi:** 3.1 (Penyetaraan Perlakuan 3 Model & Validasi Eksternal CIS) · 15 Desember 2026
+**Dokumen induk teknis:** `Laporan_Pengujian.md`, `LAPORAN_TRAINING.md`, `PANDUAN_TRAINING_ML_UsedCar.md`, `Latih_Model_setara.ipynb`
+**Status:** Seluruh angka model dan validasi telah teruji empiris melalui berkas eksekusi di `runs/`, `model/`, dan `hasil/hasil_setara.json`.
 
 **Standar label dokumen:**
 - **[Terverifikasi]**: Data bersumber langsung dari berkas hasil eksekusi atau referensi publik resmi.
@@ -57,6 +57,7 @@ AIRIRA / Car Price menghadirkan estimasi harga mobil bekas berdasarkan interaksi
 | D3 | Protokol split 3-partisi berbasis nomor VIN bebas kebocoran | `Train Fit` / `Validation` / `Sacred Test`, irisan grup = 0 | [Terverifikasi] |
 | D4 | Evaluasi 13 metrik regresi dan 4 metrik kuantil | Melampaui $R^2$ dan MAE lewat MedAE, MdAPE, sMAPE, RMSLE, Within ±20% | [Terverifikasi] |
 | D5 | Antarmuka web adaptif pasar Indonesia dan merek global | Pilihan silinder standar Indonesia, drivetrain AWD/4WD, serta 19 merek mobil | [Terverifikasi] |
+| D6 | Penyetaraan perlakuan 3 model dan validasi eksternal CIS | Tuning 8 percobaan identik per model (seed 42), selisih RMSE test 28,82 USD; CIS 831.912 baris hanya untuk evaluasi akhir | [Terverifikasi] |
 
 ---
 
@@ -130,3 +131,4 @@ AIRIRA / Car Price menghadirkan estimasi harga mobil bekas berdasarkan interaksi
 | K3 | Uji kebocoran data (irisan grup VIN) | Tepat 0 irisan | 0 irisan antara Fit, Val, dan Test | HIJAU |
 | K4 | Perluasan metrik evaluasi di luar $R^2$ & MAE | > 5 metrik tambahan | 13 metrik regresi + 4 metrik kuantil aktif | HIJAU |
 | K5 | Verifikasi API Flask `AIRIRA-Web` | HTTP 200 OK | `/api/health`, `/`, dan `/api/predict` lulus uji | HIJAU |
+| K6 | Kesetaraan perlakuan antar model | Anggaran tuning identik | 8 percobaan per model, seed 42, early stopping 50, selisih RMSE test 28,82 USD | HIJAU |

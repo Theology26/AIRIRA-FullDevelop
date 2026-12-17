@@ -1,6 +1,6 @@
 # Draf Business Poster dan Pitch Deck: Prediksi Harga Mobil Bekas (Revisi v3)
 
-**Status:** Final Revisi v3. Seluruh angka hasil pengujian terverifikasi langsung dari `runs/` dan `model/`.
+**Status:** Final Revisi v3 + Penyetaraan (15 Desember 2026). Seluruh angka hasil pengujian terverifikasi langsung dari `runs/`, `model/`, dan `hasil/hasil_setara.json`.
 
 ---
 
@@ -45,6 +45,7 @@ Platform AIRIRA memprediksi harga wajar menggunakan tiga model sekaligus (CatBoo
 | Akurasi Big Data (CatBoost) | **$R^2 = 0,8908$ \| MAE $2.600,30** | Reduksi error **70,68%** dari baseline; cakupan interval nominal 80% **79,87%** (sekitar 8 dari 10 mobil) |
 | Akurasi Craigslist (3 Model) | **$R^2 = 0,8539\text{-}0,8564$** | CatBoost MedAE terendah **$1.651,33**; XGBoost MAE **$2.834,56** |
 | Integritas Split Data | **0 irisan grup VIN** | Pemisahan 3-partisi (`Train Fit`, `Validation`, `Sacred Test`) |
+| Kesetaraan 3 Model | **Selisih RMSE test 28,82 USD** | Tuning identik 8 percobaan per model (seed 42); $R^2$ test 0,7470-0,7507 pada 101.215 baris |
 
 ---
 
@@ -54,6 +55,7 @@ Platform AIRIRA memprediksi harga wajar menggunakan tiga model sekaligus (CatBoo
 2. Konversi Rupiah di web memakai kurs Rp 16.000/USD sebagai bukti konsep akademik dengan persetujuan dosen pembimbing sebelum dataset transaksi Indonesia berskala besar tersedia.
 3. Dari 609 iklan Carsome (sekitar 2023), hanya 68 (11,17%) yang modelnya ada di data latih AS. Pada 68 iklan yang dapat diuji, XGBoost cenderung memperkirakan lebih tinggi dari harga iklan (median rasio 1,22 sampai 1,31).
 4. Estimasi AI tidak menggantikan inspeksi mekanik fisik pada mesin, transmisi, dan rangka kendaraan.
+5. Model yang dilatih pada iklan perorangan Craigslist tidak berlaku langsung untuk inventori dealer CIS ($R^2$ negatif pada uji eksternal), sehingga klaim kelayakan komersial dibatasi pada populasi Craigslist.
 
 ---
 
@@ -98,3 +100,4 @@ Platform AIRIRA memprediksi harga wajar menggunakan tiga model sekaligus (CatBoo
 - [x] Split 3-partisi berbasis VIN (0 irisan grup) terdokumentasi jelas.
 - [x] Batasan pasar Amerika Serikat dan target *asking price* dicantumkan eksplisit.
 - [x] Naskah mematuhi standar penulisan pada `PANDUAN_DAN_ATURAN_PROYEK.md`.
+- [x] Pengujian penyetaraan 3 model dan validasi eksternal CIS tercatat di `hasil/hasil_setara.json`.

@@ -1,0 +1,52 @@
+{
+  "sumber": "hasil_final.json",
+  "waktu_run": "2026-12-16T18:18:46+07:00",
+  "feature_set": "full",
+  "jumlah_fitur_matriks": 77,
+  "fit_model": 129389,
+  "medians": {
+    "year": 2012.0,
+    "odometer": 102000.0
+  },
+  "konsensus": "median(CatBoost, XGBoost, LightGBM)",
+  "rentang": "XGBoost q10/q90 + delta kalibrasi irisan kalibrasi",
+  "cakupan_test_xgboost_mentah": 72.16,
+  "cakupan_test_xgboost_terkalibrasi": 79.82,
+  "calibrasi": {
+    "CatBoost": {
+      "n": 31192,
+      "cakupan_raw_pct": 75.58,
+      "deviasi_poin": -4.42,
+      "ambang_poin": 5.0,
+      "keputusan": "tidak_diterapkan",
+      "cakupan_setelah_pct": 75.58,
+      "lebar_sebelum_usd": 10307.66,
+      "lebar_sesudah_usd": 10307.66,
+      "alasan": "cakupan kalibrasi menyimpang -4.42 poin dari 80%, dalam ambang 5 poin"
+    },
+    "XGBoost": {
+      "n": 31192,
+      "cakupan_raw_pct": 72.31,
+      "deviasi_poin": -7.69,
+      "ambang_poin": 5.0,
+      "keputusan": "terapkan",
+      "delta_q10": -472.48,
+      "delta_q90": 606.58,
+      "cakupan_setelah_pct": 80.0,
+      "lebar_sebelum_usd": 9296.75,
+      "lebar_sesudah_usd": 10374.69,
+      "alasan": "cakupan kalibrasi menyimpang -7.69 poin dari 80%, lewat ambang 5 poin"
+    },
+    "LightGBM": {
+      "n": 31192,
+      "cakupan_raw_pct": 76.57,
+      "deviasi_poin": -3.43,
+      "ambang_poin": 5.0,
+      "keputusan": "tidak_diterapkan",
+      "cakupan_setelah_pct": 76.57,
+      "lebar_sebelum_usd": 10729.3,
+      "lebar_sesudah_usd": 10729.3,
+      "alasan": "cakupan kalibrasi menyimpang -3.43 poin dari 80%, dalam ambang 5 poin"
+    }
+  }
+}

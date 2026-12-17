@@ -1,14 +1,16 @@
 # Laporan Pelatihan Model: CarPrice AI (Revisi v3)
 
-**Tanggal Eksekusi:** 4 Desember 2026  
-**Sumber Bukti Run:** `runs/hasil_evaluasi_3model_lengkap.json`, `runs/hasil_evaluasi_bigdata_3model.json`, `runs/split_manifest.json`  
-**Sumber Data:** `dataset/craigslist_clean_v3.parquet` (202.493 baris) dan `dataset/bigdata_clean_v3.parquet` (1.051.451 baris)
+**Tanggal Eksekusi:** 4 Desember 2026 (pipeline v3); 15 Desember 2026 (penyetaraan)  
+**Sumber Bukti Run:** `runs/hasil_evaluasi_3model_lengkap.json`, `runs/hasil_evaluasi_bigdata_3model.json`, `runs/split_manifest.json`, `hasil/hasil_setara.json`  
+**Sumber Data:** `dataset/craigslist_clean_v3.parquet` (202.493 baris), `dataset/bigdata_clean_v3.parquet` (1.051.451 baris), dan `dataset/vehicles.csv` (295.451 baris untuk pengujian setara)
 
 ---
 
 ## 1. Ringkasan Eksekutif
 
 Pelatihan ulang v3 menerapkan pembersihan anomali data (harga `$1.000-$95.000`, tahun `1990-2026`, odometer `100-500.000` mil), pemisahan 3-partisi berbasis VIN (`Train Fit`, `Validation`, `Sacred Test`), rekayasa fitur non-target, serta *early stopping* pada set validasi untuk seluruh model utama (CatBoost, XGBoost CUDA, dan LightGBM).
+
+Pada 15 Desember 2026 pelatihan penyetaraan dijalankan ulang dengan perlakuan identik untuk ketiga algoritma (satu matriks fitur, tuning 8 percobaan per model, anggaran pohon sama). Hasilnya memperlihatkan ketiga model berhimpit rapat pada $R^2$ `0,7470-0,7507` dengan selisih RMSE test `28,82` USD, ditambah evaluasi eksternal CIS `831.912` baris. Rincian ada di bagian 7.
 
 | Dimensi / Metrik | Craigslist v3 (Terbaik / CatBoost) | Big Data v3 (Terbaik / CatBoost) |
 |---|---|---|
@@ -117,3 +119,59 @@ Selisih performa antara partisi validasi dan *sacred test* sangat rapat (gap MAE
 1. **Pembersihan Anomali & Split Bebas Kebocoran:** Menghapus harga `< $1.000` dan odometer/tahun tak wajar memangkas `P95 Error` dan menstabilkan `RMSLE` (`0,3774` di Craigslist dan `0,2373` di Big Data).
 2. **Keunggulan Komplementer Model:** Pada Craigslist, CatBoost mencatat `MedAE`, `P95 Error`, dan `MBE` terbaik sekaligus menyediakan interval kuantil `[q10, q90]`, sementara XGBoost CUDA mencetak `MAE`, `RMSE`, dan `R²` terbaik dengan waktu latih hanya 24,43 detik (34,81 detik pada 1 juta baris).
 3. **Integritas Data:** Seluruh angka bersumber langsung dari keluaran eksekusi di folder `runs/` dan `model/` per 4 Desember 2026.
+
+---
+
+## 7. Pelatihan Penyetaraan (15 Desember 2026)
+
+Sumber: `Latih_Model_setara.ipynb` (dieksekusi penuh dalam 552 detik tanpa galat) dan `hasil/hasil_setara.json`. Perbedaan perlakuan terhadap pipeline v3 tercatat di `audit_perbedaan.md`.
+
+| Dimensi | Nilai |
+|---|---|
+| Protokol | Harga >= $100, batas atas persentil 99,9 data latih ($79.951), tahun 1990-2026, odometer 100.000-500.000 mil, buang kondisi new/salvage |
+| Partisi | fit 72.908 / val 8.067 / test 20.141 (validasi 10% dari partition latih) |
+| Tuning | 8 percobaan per model, `random_state=42`, seleksi berdasarkan RMSE validation |
+| Anggaran | early stopping 50, maksimum 1.500 pohon, XGBoost `tree_method=hist` CPU saja |
+| Fitur | 73 kolom matriks bersama: imputasi median fit-only, OOF target encoding, frequency, one-hot |
+| Lingkungan | Python 3.12.10, CatBoost 1.2.10, XGBoost 3.4.1, LightGBM 4.7.0, scikit-learn 1.9.1 |
+
+### 7.1 Parameter Terbaik dan RMSE Validation
+
+| Model | Parameter terbaik | Val RMSE (USD) | Asal percobaan |
+|---|---|---:|---|
+| CatBoost | `depth=8`, `lr=0,0661`, `l2_leaf_reg=1,43`, `random_strength=0,58` | 3.981,51 | percobaan ke-2 |
+| XGBoost | `max_depth=10`, `lr=0,0555`, `min_child_weight=7,35`, `reg_lambda=1,59`, `subsample=0,883`, `colsample_bytree=0,608` | 3.982,80 | percobaan ke-2 |
+| LightGBM | `max_depth=10`, `num_leaves=31`, `lr=0,0646`, `min_child_samples=7`, `reg_lambda=0,11`, `subsample=0,988`, `colsample_bytree=0,933` | 4.026,15 | percobaan ke-2 |
+
+### 7.2 Metrik Test Set (20.141 baris)
+
+| Metrik | CatBoost | XGBoost | LightGBM |
+|---|---:|---:|---:|
+| MAE (USD) | 2.384,06 | **2.381,82** | 2.415,95 |
+| RMSE (USD) | **3.891,66** | 3.900,10 | 3.920,48 |
+| MedAE (USD) | 1.529,54 | **1.512,68** | 1.553,20 |
+| $R^2$ | **0,7507** | 0,7496 | 0,7470 |
+| Adjusted $R^2$ | **0,7498** | 0,7487 | 0,7460 |
+| MdAPE (%) | 19,09% | **18,85%** | 19,41% |
+| RMSLE | 0,4559 | **0,4464** | 0,4474 |
+| Within ±15% (%) | 40,83% | **41,21%** | 40,27% |
+| Within ±20% (%) | 51,86% | **52,42%** | 51,17% |
+| P95 Abs Error (USD) | **7.346,59** | 7.424,19 | 7.468,30 |
+| Mean Bias Error (USD) | **+24,45** | +25,72 | +16,65 |
+| Cakupan [q10, q90] (%) | 75,44% | 72,43% | **75,57%** |
+| Lebar rentang (USD) | 6.852,61 | **6.328,48** | 6.991,92 |
+
+Selisih RMSE test antar model hanya 28,82 USD. Angka absolut lebih rendah dari pipeline v3 karena populasi berbeda (101.215 baris, batas atas $79.951, data latih 72.908 baris), bukan karena pelatihan gagal.
+
+### 7.3 Validasi Eksternal CIS (831.912 baris)
+
+| Metrik | CatBoost | XGBoost | LightGBM |
+|---|---:|---:|---:|
+| RMSE (USD) | **14.063,09** | 14.210,31 | 14.181,82 |
+| $R^2$ | **-0,5373** | -0,5697 | -0,5634 |
+| MdAPE (%) | **55,65%** | 56,48% | 56,63% |
+| Within ±20% (%) | 8,11% | **8,50%** | 7,76% |
+| Mean Bias Error (USD) | **-10.840,80** | -10.890,36 | -10.982,02 |
+| Cakupan [q10, q90] (%) | 13,64% | 14,91% | **15,86%** |
+
+CIS tidak pernah dipakai untuk latih, tuning, atau pemilihan fitur. $R^2$ negatif dan MBE sekitar -$10.800 menunjukkan domain shift: inventori dealer CIS harganya jauh di atas iklan perorangan Craigslist, sehingga model Craigslist sistematis memprediksi terlalu rendah untuk populasi tersebut.

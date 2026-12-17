@@ -29,11 +29,12 @@ Seluruh luaran teks, laporan, slide, komentar kode, dan dokumentasi teknis wajib
 
 ## 2. Protokol Integritas Data & Anti-Kebocoran (Anti-Data Leakage)
 
-1. **Keaslian Angka:** Seluruh angka metrik (`MAE`, `RMSE`, `MedAE`, `R²`, `Adj. R²`, `MAPE`, `MdAPE`, `sMAPE`, `RMSLE`, `Within ±15%/±20%`, `P95 Error`, `MBE`, `Cakupan 80%`, `Pinball Loss`) wajib diambil langsung dari berkas eksekusi pada folder `runs/` atau `model/`. Dilarang mengutip angka dari ingatan atau estimasi buatan.
+1. **Keaslian Angka:** Seluruh angka metrik (`MAE`, `RMSE`, `MedAE`, `R²`, `Adj. R²`, `MAPE`, `MdAPE`, `sMAPE`, `RMSLE`, `Within ±15%/±20%`, `P95 Error`, `MBE`, `Cakupan 80%`, `Pinball Loss`) wajib diambil langsung dari berkas eksekusi pada folder `runs/`, `model/`, atau `hasil/hasil_setara.json`. Dilarang mengutip angka dari ingatan atau estimasi buatan.
 2. **Pemisahan Berbasis Identitas Kendaraan (VIN):** Seluruh pemisahan data (`bagi_data_grup()` di `script/tahap2_fitur.py`) wajib menggunakan nomor identifikasi kendaraan (VIN) ke dalam tiga partisi (`Train Fit`, `Validation`, `Sacred Test`). Irisan grup antar seluruh partisi wajib tepat sama dengan nol.
 3. **Isolasi Test Set:** Data uji (`Sacred Test`) hanya dievaluasi tepat satu kali setelah model dan hyperparameter dikunci.
 4. **Transformasi di Dalam Partisi Fit:** Perhitungan median numerik, 5-fold *GroupKFold Target Encoding*, *Frequency Encoding*, dan kosakata *One-Hot* hanya dihitung dari `Train Fit`, lalu diterapkan ke `Validation`, `Sacred Test`, dan inferensi melalui `preprocessor_artifacts.json`.
 5. **Independensi Fitur:** Tidak boleh ada variabel fitur yang diturunkan langsung dari harga target pada saat inferensi.
+6. **Isolasi CIS pada Pengujian Setara:** Dataset CIS hanya boleh dipakai sebagai validasi eksternal yang dievaluasi satu kali setelah model terkunci, tidak pernah untuk latih, tuning, atau pemilihan fitur.
 
 ---
 
@@ -65,6 +66,15 @@ python script/tahap5_prediksi.py --tahun 2019 --pabrikan toyota --tipe_mobil cam
 
 # Menjalankan server web AIRIRA (dari folder AIRIRA-Web)
 python server.py
+
+# Menjalankan pengujian penyetaraan 3 model (lokal)
+pip install -r requirements.txt
+jupyter nbconvert --to notebook --execute Latih_Model_setara.ipynb --output Latih_Model_setara_tereksekusi.ipynb
+
+# Menjalankan pengujian setara di Google Colab
+# 1. Unggah Latih_Model_setara.ipynb ke Google Drive
+# 2. Mount Drive lalu set ROOT ke folder proyek
+# 3. Jalankan sel Setup (fallback config.py -> SimpleNamespace) lalu Run All
 ```
 
 Luaran sistem menyajikan:
@@ -84,5 +94,15 @@ Luaran sistem menyajikan:
 - [LAPORAN_TRAINING.md](./LAPORAN_TRAINING.md): Rincian parameter, hasil validasi vs test, dan metrik lengkap.
 - [LAPORAN_AKHIR.md](./LAPORAN_AKHIR.md): Laporan ilmiah akademik lengkap (IMRAD).
 - [Poster_Bisnis_Draft.md](./Poster_Bisnis_Draft.md): Desain poster bisnis dan naskah presentasi 3 menit.
+- [PITCH_DECK.md](./PITCH_DECK.md): 10 slide pitch deck dengan poin slide dan naskah presentasi per halaman.
 - [LAPORAN_STATUS_TIM.md](./LAPORAN_STATUS_TIM.md): Laporan kemajuan sprint tim.
-- [PROGRESS.md](./PROGRESS.md): Rekap status tahapan proyek T0 sampai T8.
+- [PROGRESS.md](./PROGRESS.md): Rekap status tahapan proyek T0 sampai T11.
+
+### Berkas Akar Proyek Terkait (di luar `docs/`)
+
+- `config.py`: konstanta protokol setara (jalur dataset, lantai harga, `random_state`).
+- `requirements.txt`: pin versi eksak pustaka (Python 3.12, CatBoost 1.2.10, XGBoost 3.4.1, LightGBM 4.7.0).
+- `Latih_Model_setara.ipynb` dan `Latih_Model_Setara.py`: notebook dan skrip penyetaraan 3 model (lokal maupun Colab).
+- `hasil/hasil_setara.json`: seluruh angka pengujian setara (tuning, test, validasi eksternal CIS).
+- `audit_perbedaan.md`: 23 baris perbedaan perlakuan pipeline v3 terhadap aturan setara.
+- `checklist_rubrik.md`: pemetaan syarat rubrik ke bukti di repositori.

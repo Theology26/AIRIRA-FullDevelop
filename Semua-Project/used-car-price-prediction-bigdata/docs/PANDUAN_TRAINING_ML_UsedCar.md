@@ -11,6 +11,7 @@
 2. Seluruh pemisahan wajib memakai `bagi_data_grup()` berbasis nomor VIN dengan verifikasi asersi irisan grup = `0`.
 3. `Sacred Test` hanya dievaluasi satu kali setelah parameter dikunci.
 4. Seluruh angka metrik diambil langsung dari berkas JSON di `runs/` dan `model/`.
+5. Pengujian setara wajib memakai protokol di `config.py` dan mencatat seluruh angka ke `hasil/hasil_setara.json`; CIS hanya sebagai validasi eksternal.
 
 ---
 
@@ -90,3 +91,29 @@ python script/tahap5_prediksi.py --model bigdata --contoh
 # Jalankan server web AIRIRA dari folder AIRIRA-Web
 python server.py
 ```
+
+---
+
+## 6. Pelatihan Penyetaraan 3 Model (`Latih_Model_setara.ipynb`)
+
+Pengujian ini menyamakan perlakuan ketiga algoritma agar perbandingan tidak dipengaruhi perbedaan input fitur atau anggaran tuning. Rincian perbedaan terhadap pipeline v3 ada di `audit_perbedaan.md`.
+
+| Dimensi | Nilai |
+|---|---|
+| Protokol | Harga >= $100, batas atas persentil 99,9 data latih, tahun 1990-2026, odometer 100.000-500.000 mil |
+| Data | `dataset/vehicles.csv` 295.451 baris -> 101.215 baris bersih (fit 72.908 / val 8.067 / test 20.141) |
+| Fitur | Satu matriks 73 kolom untuk ketiga model |
+| Tuning | `RandomizedSearch` manual 8 percobaan per model, `random_state=42`, seleksi RMSE validation |
+| Anggaran | early stopping 50, maksimum 1.500 pohon, XGBoost CPU (`tree_method=hist`) |
+| Validasi eksternal | CIS 831.912 baris, evaluasi sekali setelah model terkunci |
+| Output | `hasil/hasil_setara.json` (552 detik eksekusi penuh) |
+
+```powershell
+# Instalasi lingkungan dengan versi eksak
+pip install -r requirements.txt
+
+# Eksekusi lokal
+jupyter nbconvert --to notebook --execute Latih_Model_setara.ipynb --output Latih_Model_setara_tereksekusi.ipynb
+```
+
+Untuk Colab: unggah `Latih_Model_setara.ipynb` ke Google Drive, mount Drive, arahkan `ROOT` ke folder proyek, lalu jalankan sel Setup (otomatis memakai `config.py` bila ada, SimpleNamespace bila tidak) dan Run All.

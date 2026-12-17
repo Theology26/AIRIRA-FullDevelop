@@ -11,6 +11,7 @@ HASIL_DIR = DATASET_DIR
 MODEL_DIR = AKAR / "model"
 MODEL_CL_DIR = MODEL_DIR / "model_craigslist"
 MODEL_BD_DIR = MODEL_DIR / "model_bigdata"
+MODEL_FINAL_DIR = MODEL_DIR / "model_final"
 FIGUR_DIR = AKAR / "figur"
 DOCS_DIR = AKAR / "docs"
 RUNS_DIR = AKAR / "runs"

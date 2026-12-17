@@ -433,7 +433,7 @@ function renderResult(payload, result) {
   const cross = document.getElementById('rCrossCheck');
   if (result.bigdata) {
     cross.textContent =
-      `Pembanding Big Data: ${fmtIDR(result.bigdata.estimate_idr)} (q10-q90 ${fmtIDR(result.bigdata.low_idr)} sampai ${fmtIDR(result.bigdata.high_idr)})`;
+      `Rentang 80% XGBoost terkalibrasi: ${fmtIDR(result.bigdata.low_idr)} sampai ${fmtIDR(result.bigdata.high_idr)}`;
     cross.hidden = false;
   } else {
     cross.hidden = true;

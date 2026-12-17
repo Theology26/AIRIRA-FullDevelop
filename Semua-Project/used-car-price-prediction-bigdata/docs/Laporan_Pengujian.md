@@ -1,7 +1,7 @@
 # Laporan Pengujian dan Evaluasi: Prediksi Harga Mobil Bekas (Revisi v3)
 
-**Tanggal:** 4 Desember 2026  
-**Status:** Hasil Pengujian Final Terverifikasi (Sumber: `runs/` dan `docs/figur/`)
+**Tanggal:** 15 Desember 2026  
+**Status:** Hasil Pengujian Final Terverifikasi (Sumber: `runs/`, `model/`, `hasil/hasil_setara.json`, dan `docs/figur/`)
 
 ---
 
@@ -108,8 +108,48 @@ Pengujian antarmuka Flask (`AIRIRA-Web/server.py`) melalui `app.test_client()` p
 
 ---
 
-## 7. Kesimpulan Evaluasi
+## 7. Pengujian Penyetaraan Perlakuan 3 Model (15 Desember 2026)
+
+Sumber: [hasil/hasil_setara.json](../hasil/hasil_setara.json), [audit_perbedaan.md](../audit_perbedaan.md), dan [Latih_Model_setara.ipynb](../Latih_Model_setara.ipynb).
+
+Bagian ini menjawab keraguan apakah perbandingan tiga model sudah memakai perlakuan yang sama. Perbedaan perlakuan versi lama (input fitur, anggaran tuning, early stopping, ukuran validasi) tercatat di `audit_perbedaan.md` sebanyak 23 baris. Versi setara memakai satu matriks fitur bersama untuk ketiga algoritma, tuning 8 percobaan per model, `random_state=42`, early stopping 50, dan maksimum 1.500 pohon.
+
+### 7.1 Protokol dan Data
+
+| Dimensi | Nilai |
+|---|---|
+| Lantai harga / batas atas | $100 / persentil 99,9 data latih ($79.951) |
+| Filter tahun & odometer | 1990-2026; 100.000-500.000 mil (dikonfirmasi ada di Bab 3) |
+| Craigslist bersih | 101.215 baris (fit 72.908 / val 8.067 / test 20.141) |
+| Matriks fitur | 73 kolom, identik untuk ketiga model |
+| Validasi eksternal | CIS 831.912 baris, dievaluasi sekali dengan model terkunci |
+| Durasi eksekusi penuh | 552 detik (24 percobaan tuning, 3 model mean, 3 model kuantil) |
+
+### 7.2 Hasil Test Set Craigslist (20.141 baris)
+
+| Model | MAE (USD) | RMSE (USD) | MedAE (USD) | $R^2$ | MdAPE | Within ±20% | Cakupan [q10, q90] |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| CatBoost | 2.384,06 | 3.891,66 | 1.529,54 | 0,7507 | 19,09% | 51,86% | 75,44% |
+| XGBoost | 2.381,82 | 3.900,10 | 1.512,68 | 0,7496 | 18,85% | 52,42% | 72,43% |
+| LightGBM | 2.415,95 | 3.920,48 | 1.553,20 | 0,7470 | 19,41% | 51,17% | 75,57% |
+
+Selisih RMSE test antar model hanya 28,82 USD atau 0,7% dari RMSE terbaik, sebanding dengan selisih rapat pada pipeline v3. Angka absolut lebih rendah dari pipeline v3 karena populasi datanya berbeda: 101.215 baris dengan batas atas $79.951 dan data latih 72.908 baris, bukan karena model memburuk.
+
+### 7.3 Evaluasi Eksternal CIS (831.912 baris)
+
+| Model | RMSE (USD) | $R^2$ | MdAPE | Within ±20% | MBE (USD) |
+|---|---:|---:|---:|---:|---:|
+| CatBoost | 14.063,09 | -0,5373 | 55,65% | 8,11% | -10.840,80 |
+| XGBoost | 14.210,31 | -0,5697 | 56,48% | 8,50% | -10.890,36 |
+| LightGBM | 14.181,82 | -0,5634 | 56,63% | 7,76% | -10.982,02 |
+
+$R^2$ negatif berarti prediksi model lebih buruk daripada rata-rata harga CIS sebagai konstanta. MBE sekitar -$10.800 menunjukkan model sistematis memprediksi terlalu rendah untuk inventori dealer, yang harganya jauh di atas iklan perorangan Craigslist. Temuan ini adalah perbedaan distribusi antar platform (domain shift), bukan kegagalan pipeline.
+
+---
+
+## 8. Kesimpulan Evaluasi
 
 1. Penyetaraan fitur melalui *OOF Target Encoding + OHE* untuk XGBoost/LightGBM dan `depth=10` plus fitur turunan untuk CatBoost membawa ketiga model pada performa ketat di Craigslist ($R^2 \approx 0,854\text{-}0,856$, MdAPE $\approx 14,6\%$), dengan CatBoost unggul pada MedAE (`$1.651,33`), P95 Error (`$9.282,98`), dan bias terkecil (`+$35,85`).
 2. Pada skala Big Data (`1.051.451` baris), performa melonjak hingga **$R^2 = 0,9003$** (MAE `$2.480,62`, MdAPE `10,56%`, Within ±20% `76,42%`), mengonfirmasi kontribusi volume data terhadap generalisasi harga mobil bekas.
 3. Pada uji silang eksploratif (`runs/uji_silang_indonesia.json`): dari 609 iklan Carsome (sekitar 2023), hanya 68 (11,17%) yang modelnya ada di data latih AS. Pada 68 iklan yang dapat diuji, XGBoost cenderung memperkirakan lebih tinggi dari harga iklan (median rasio 1,22 sampai 1,31).
+4. Pengujian penyetaraan (bagian 7) mengonfirmasi ketiga model berhimpit rapat dengan selisih RMSE 28,82 USD ketika perlakuan disamakan, sekaligus menetapkan batas generalisasi: model Craigslist tidak berlaku langsung untuk dealer CIS ($R^2$ negatif, MBE -$10.840 sampai -$10.982).
