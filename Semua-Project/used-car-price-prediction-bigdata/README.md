@@ -160,7 +160,7 @@ python script/benchmark_semua_model.py
 ## 9. Project Team
 
 Developed for **COMP6678004 Big Data Analytics for Business** at **BINUS University Malang** (Class LA20, Group 14):
-* **Ferro Aprianto** (2702377263)
-* **Valentino Irving** (2702379376)
-* **Ruvy Rizqullah Ammar Hidayat** (2702373706)
-* **Yosia Gracetheo Boimau** (2702373725)
+* **Ferro Aprianto** (2802456246)
+* **Valentino Irving** (2802429730)
+* **Ruvy Rizqullah Ammar Hidayat** (2802485832)
+* **Yosia Gractheo Boimau** (2802396354)

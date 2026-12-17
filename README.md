@@ -102,3 +102,12 @@ Karena data berasal dari listing Amerika Serikat, hasil prediksi sebaiknya dipak
 - `Semua-Project\used-car-price-prediction-bigdata\script\tahap3_training_3model.py`: pelatihan CatBoost, XGBoost, dan LightGBM.
 
 Dokumentasi pipeline machine learning lebih lengkap tersedia di [README proyek model](./Semua-Project/used-car-price-prediction-bigdata/README.md).
+
+## Tim Proyek
+
+Dikembangkan untuk mata kuliah **COMP6678004 Big Data Analytics for Business** di **BINUS University Malang** (Kelas LA20, Kelompok 14):
+
+- **Ferro Aprianto** (2802456246)
+- **Valentino Irving** (2802429730)
+- **Ruvy Rizqullah Ammar Hidayat** (2802485832)
+- **Yosia Gractheo Boimau** (2802396354)
